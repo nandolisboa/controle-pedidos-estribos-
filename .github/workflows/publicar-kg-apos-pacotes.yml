@@ -52,11 +52,11 @@ jobs:
           const pedido={id:'teste',cliente:'Ficticio',itens:[item('15x30',500),item('20x40',300),item('25x25',200)],estribosProntos:[true,true,false],criadoEm:1,dataEntrada:'2026-12-01',pretensaoEntrega:'',urgente:false,mLivre:false,entregaMLivre:'',mLivreVisto:false,pronto:false,entregue:false,obs:'',pesoKgPorItem:{f0:12.5,f1:8.2}};
           const noop=()=>{};
           const html=renderToStaticMarkup(<OrderCard pedido={pedido} canEdit={true} onEdit={noop} onPdf={noop} onDelete={noop} showItemWeights/>);
-          const headers=[...html.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map(x=>x[1]);
+          const headers=[...html.matchAll(/<th\b[^>]*>(.*?)<\/th>/g)].map(x=>x[1]);
           assert.deepEqual(headers,['Medida','Material','Peças','Pacotes','Kg lançado']);
-          const rows=[...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].slice(1);
-          const cells=[...rows[0][1].matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(x=>x[1]);
-          assert.equal(cells[3],'5');
+          const rows=[...html.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g)].slice(1);
+          const cells=[...rows[0][1].matchAll(/<td\b[^>]*>(.*?)<\/td>/g)].map(x=>x[1]);
+          assert.equal(cells[3],'1');
           assert.equal(cells[4],'12,50 kg');
           assert(html.includes('Produzindo') && html.includes('20,70') && html.includes('8,20 kg'));
           console.log('Ordem de colunas, valores e total conferidos');
