@@ -1,0 +1,57 @@
+name: Publicar ordem da fila da fábrica
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar-ordem-fabrica-producao-v2.yml']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Conferir fonte e ordem da fila
+        run: |
+          echo 'a7cdbc5d75a8e23deca7a7170cb2dea8385104d95f02a2aba4a321dd04e8f3d8  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('app/src/components/FactoryView.tsx').read_text()
+          start = source.index('return (' + chr(10) + '    <div className="space-y-5">')
+          ui = source[start:]
+          labels = ['            Produzindo' + chr(10), '            Esperando' + chr(10), '            Prontos' + chr(10)]
+          positions = [ui.index(label) for label in labels]
+          assert positions == sorted(positions), positions
+          assert 'produzindo.map' in ui and 'esperados.map' in ui and 'prontosPorDia.map' in ui
+          assert 'const pedidosEmProducao = [...produzindo, ...esperados];' in source
+          PY
+      - name: Instalar dependencias
+        working-directory: app
+        run: bun install --frozen-lockfile
+      - name: Verificar tipos
+        working-directory: app
+        run: bun run lint
+      - name: Compilar aplicacao
+        working-directory: app
+        run: bun run build --base /controle-pedidos-estribos-/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
