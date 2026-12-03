@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function estaLogado() {
+      return request.auth != null;
+    }
+    function lancamento() {
+      return estaLogado() && request.auth.uid == 'K9kHfZDrN3hRnWaDss49efL4g0N2';
+    }
+    function boss() {
+      return estaLogado() && request.auth.uid == 'qIhEtJp5GbScFv0vkafF9nDSjli1';
+    }
+    function fabrica() {
+      return estaLogado() && request.auth.uid == 'j4lP0mUvsXdwRGgpKuAejzzYqzz1';
+    }
+    function conferenciaMLivre() {
+      return estaLogado() && request.auth.uid == '5ptZQgM8lXSbIy9TeqJ2eKpqSOE2';
+    }
+    function confirmedRequest(pedidoId) {
+      let r = getAfter(/databases/$(database)/documents/pedidosSolicitados/$(pedidoId)).data;
+      return lancamento()
+        && r.status == 'aprovado'
+        && r.reviewerUid == request.auth.uid
+        && r.pedido == request.resource.data
+        && r.requesterUid == 'qIhEtJp5GbScFv0vkafF9nDSjli1'
+        && r.pedido.pronto == false
+        && r.pedido.entregue == false
+        && r.pedido.estribosProntos is list
+        && r.pedido.estribosProntos.hasOnly([false]);
+    }
+    function mirrorApprovedRequest(pedidoId) {
+      let r = getAfter(/databases/$(database)/documents/pedidosSolicitados/$(pedidoId)).data;
+      let p = getAfter(/databases/$(database)/documents/pedidos/$(pedidoId)).data;
+      let f = request.resource.data;
+      return lancamento()
+        && r.status == 'aprovado'
+        && r.reviewerUid == request.auth.uid
+        && p == r.pedido
+        && p.temEstribo == true
+        && f.cliente == p.cliente
+        && f.urgente == p.urgente
+        && f.criadoEm == p.criadoEm
+        && f.dataEntrada == p.dataEntrada
+        && f.pretensaoEntrega == p.pretensaoEntrega
+        && f.obs == p.obs
+        && f.pronto == false
+        && f.prontoEm == null
+        && f.entregue == false
+        && f.entregueEm == null
+        && f.estribosProntos == p.estribosProntos
+        && f.temEstribo == true
+        && f.itens is list
+        && f.itens.size() > 0;
+    }
+    function confirmedStart() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['producaoConfirmada', 'producaoConfirmadaEm'])
+        && changed.hasAll(['producaoConfirmada', 'producaoConfirmadaEm'])
+        && resource.data.get('producaoConfirmada', false) == false
+        && request.resource.data.producaoConfirmada == true
+        && request.resource.data.producaoConfirmadaEm is int
+        && resource.data.get('temEstribo', false) == true
+        && resource.data.get('pronto', false) != true
+        && resource.data.get('entregue', false) != true;
+    }
+    function alterouSoStatus() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['pronto', 'prontoEm'])
+        && request.resource.data.pronto == true
+        && request.resource.data.prontoEm is int
+        && request.resource.data.estribosProntos is list
+        && request.resource.data.estribosProntos.size() > 0
+        && request.resource.data.estribosProntos.hasOnly([true])
+        && resource.data.get('producaoConfirmada', true) == true;
+    }
+    function alterouProgressoEstribos() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return resource.data.get('producaoConfirmada', true) == true
+        && resource.data.estribosProntos is list
+        && request.resource.data.estribosProntos is list
+        && request.resource.data.estribosProntos.size() == resource.data.estribosProntos.size()
+        && request.resource.data.estribosProntos.size() > 0
+        && request.resource.data.estribosProntos.hasOnly([true, false])
+        && changed.hasAll(['estribosProntos'])
+        && (
+          changed.hasOnly(['estribosProntos'])
+          || (changed.hasOnly(['estribosProntos', 'pronto', 'prontoEm'])
+            && request.resource.data.pronto == false && request.resource.data.prontoEm == null)
+          || (changed.hasOnly(['estribosProntos', 'pesoKgPorItem'])
+            && request.resource.data.pesoKgPorItem is map)
+        );
+    }
+
+    match /pedidosSolicitados/{requestId} {
+      allow read: if lancamento() || (boss() && resource.data.requesterUid == request.auth.uid);
+      allow create: if boss()
+        && request.resource.data.keys().hasOnly(['status','pedido','requesterUid','requesterEmail','createdAt','updatedAt','revision'])
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.requesterEmail is string
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int
+        && request.resource.data.revision == 1
+        && request.resource.data.pedido is map
+        && request.resource.data.pedido.cliente is string
+        && request.resource.data.pedido.itens is list
+        && request.resource.data.pedido.itens.size() > 0
+        && request.resource.data.pedido.pronto == false
+        && request.resource.data.pedido.entregue == false
+        && request.resource.data.pedido.estribosProntos is list
+        && request.resource.data.pedido.estribosProntos.hasOnly([false]);
+      allow update: if (
+          boss()
+          && resource.data.requesterUid == request.auth.uid
+          && resource.data.status == 'correcao'
+          && request.resource.data.status == 'pendente'
+          && request.resource.data.requesterUid == resource.data.requesterUid
+          && request.resource.data.requesterEmail == resource.data.requesterEmail
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.pedido is map
+          && request.resource.data.pedido.pronto == false
+          && request.resource.data.pedido.entregue == false
+          && request.resource.data.pedido.estribosProntos is list
+          && request.resource.data.pedido.estribosProntos.hasOnly([false])
+          && request.resource.data.updatedAt is int
+          && request.resource.data.correctionNote == ''
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','pedido','updatedAt','revision','correctionNote'])
+        ) || (
+          lancamento()
+          && resource.data.status == 'pendente'
+          && request.resource.data.status in ['aprovado','correcao']
+          && request.resource.data.requesterUid == resource.data.requesterUid
+          && request.resource.data.pedido == resource.data.pedido
+          && request.resource.data.revision == resource.data.revision
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewerUid','reviewedAt','correctionNote'])
+          && request.resource.data.reviewerUid == request.auth.uid
+          && request.resource.data.reviewedAt is int
+          && (request.resource.data.status == 'correcao'
+            || (!exists(/databases/$(database)/documents/pedidos/$(requestId))
+              && !exists(/databases/$(database)/documents/fabricaPedidos/$(requestId))
+              && existsAfter(/databases/$(database)/documents/pedidos/$(requestId))
+              && getAfter(/databases/$(database)/documents/pedidos/$(requestId)).data == resource.data.pedido
+              && (resource.data.pedido.temEstribo != true
+                || (existsAfter(/databases/$(database)/documents/fabricaPedidos/$(requestId))
+                  && getAfter(/databases/$(database)/documents/fabricaPedidos/$(requestId)).data.temEstribo == true))))
+        );
+      allow delete: if false;
+    }
+
+    match /pedidos/{pedidoId} {
+      allow read, create, delete: if lancamento();
+      allow create: if confirmedRequest(pedidoId);
+      allow read: if conferenciaMLivre() && resource.data.mLivre == true;
+      allow update: if lancamento() || (fabrica() && (confirmedStart() || alterouSoStatus() || alterouProgressoEstribos()));
+    }
+    match /fabricaPedidos/{pedidoId} {
+      allow read: if lancamento() || fabrica();
+      allow create, delete: if lancamento();
+      allow create: if mirrorApprovedRequest(pedidoId);
+      allow update: if lancamento() || (fabrica() && (confirmedStart() || alterouSoStatus() || alterouProgressoEstribos()));
+    }
+  }
+}
