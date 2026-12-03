@@ -39,7 +39,7 @@ jobs:
           bun run build --base /controle-pedidos-estribos-/
       - name: Install isolated Firestore rule-test tools
         working-directory: app
-        run: npm install --no-save --no-package-lock @firebase/rules-unit-testing firebase-tools
+        run: npm install --no-save --no-package-lock --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
       - name: Verify security rules in isolated emulator
         working-directory: app
         run: |
