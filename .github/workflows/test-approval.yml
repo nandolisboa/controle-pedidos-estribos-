@@ -1,0 +1,47 @@
+name: Test approval flow (no deployment)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'controle-pedidos-fabrica-ordem-v1.zip'
+      - 'approval-firestore.rules'
+      - 'approval-security.test.mjs'
+      - '.github/workflows/test-approval.yml'
+permissions:
+  contents: read
+concurrency:
+  group: approval-test-only
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Extract recovered official source
+        run: |
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          cp approval-firestore.rules app/approval-firestore.rules
+          cp approval-security.test.mjs app/approval-security.test.mjs
+      - name: Install, lint and build (test only)
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          bun run lint
+          bun run build --base /controle-pedidos-estribos-/
+      - name: Install isolated Firestore rule-test tools
+        working-directory: app
+        run: npm install --no-save --no-package-lock @firebase/rules-unit-testing firebase-tools
+      - name: Verify security rules in isolated emulator
+        working-directory: app
+        run: |
+          printf '{"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          npx firebase-tools emulators:exec --project demo-approval-flow --only firestore "node --test approval-security.test.mjs"
