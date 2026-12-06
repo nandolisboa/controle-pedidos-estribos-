@@ -27,7 +27,7 @@ import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 
 import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
-import { buildPedidoWritePayload } from './orderPayload';
+import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';
 import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts'; import { getFactoryItemWeightKey } from './factoryItemWeightKey';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
@@ -310,13 +310,7 @@ export default function App() {
       if (pendingLaunch.editingId) {
         await updatePedido(pendingLaunch.editingId, dados);
         if (anterior?.entregue && deliveredLoaded) {
-          const editado: Pedido = {
-            ...dados,
-            id: pendingLaunch.editingId,
-            mLivre: Boolean(dados.mLivre),
-            entregaMLivre: dados.entregaMLivre || '',
-            mLivreVisto: Boolean(dados.mLivreVisto),
-          };
+          const editado = buildDeliveredOrderFromWrite(dados, pendingLaunch.editingId);
           setDeliveredPedidos((prev) =>
             replaceDeliveredOrderById(prev, editado)
           );
