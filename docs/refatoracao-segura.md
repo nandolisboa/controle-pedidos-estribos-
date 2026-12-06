@@ -27,7 +27,7 @@ A auditoria de imports não encontrou uso direto no código-fonte para alguns pa
 ## Segurança e validação
 
 - A cópia do ZIP é verificada antes do build; a transformação visual ocorre somente em `app/`, dentro do job.
-- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts`, `mlivreLists.ts` e `orderSectionVisibility.ts`, `mlivreFactoryAlerts.ts` e `normalOrderLists.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
+- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts`, `mlivreLists.ts`, `orderSectionVisibility.ts`, `mlivreFactoryAlerts.ts` e `normalOrderLists.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
 - Os testes de caracterização existentes e os novos testes puros usam dados inventados; nenhuma conta ou credencial de produção é usada.
 - A verificação de autorização roda somente no Firestore Emulator com o ID demo `demo-order-flow`.
 - O job de validação usa somente permissão `contents: read`; não tem artefatos Pages, `deploy-pages`, credenciais ou gravação em serviços reais.
