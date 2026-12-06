@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient } from './cachedClientPolicy';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -1129,7 +1129,7 @@ export default function App() {
                                     {pedidosDoDia.map((p) => {
                                       const pesoTotal = Number(p.kg) > 0
                                         ? Number(p.kg)
-                                        : Object.values(p.pesoKgPorItem || {}).reduce((soma, valor) => soma + Number(valor || 0), 0);
+                                        : sumItemWeightsKg(p.pesoKgPorItem);
                                       return (
                                         <tr key={p.id} className="align-top text-slate-800 hover:bg-slate-50/70">
                                           <td className="px-3 py-3 min-w-[150px]">
