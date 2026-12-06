@@ -1,0 +1,77 @@
+name: Revisão isolada — validar sem publicar
+
+on:
+  push:
+    branches:
+      - refactor/isolated-validation-baseline
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolated-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-build:
+    name: Testes, tipos e build (sem deploy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Testar transformador visual sem tocar na fonte
+        run: python3 -m unittest -v test_visual_fabrica_azul.py
+      - name: Conferir integridade e preparar a fonte
+        run: |
+          echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          python3 visual_fabrica_azul.py app
+          cp regras_pedidos.test.ts formulario_fluxos.test.tsx app/
+      - name: Instalação limpa e congelada
+        working-directory: app
+        run: bun install --frozen-lockfile
+      - name: Instalar dependências de teste sem salvar no manifesto
+        working-directory: app
+        run: bun add --no-save @testing-library/react@16.3.2 @testing-library/dom@10.4.1 happy-dom@20.8.4
+      - name: Testes de regras puras e fluxos com dados fictícios
+        working-directory: app
+        run: bun test regras_pedidos.test.ts formulario_fluxos.test.tsx
+      - name: Verificar tipos e build de produção sem publicar
+        working-directory: app
+        run: |
+          rm regras_pedidos.test.ts formulario_fluxos.test.tsx
+          bun run lint
+          bun run build --base /controle-pedidos-estribos-/
+
+  firestore-emulator:
+    name: Regras no emulador demo (sem Firebase real)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Preparar fonte e testes isolados
+        run: |
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          cp approval-firestore.rules app/approval-firestore.rules
+          cp approval-security.test.mjs app/approval-security.test.mjs
+      - name: Instalar dependências da aplicação e do emulador
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --no-package-lock --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
+      - name: Executar testes de autorização no projeto demo
+        working-directory: app
+        run: |
+          printf '{"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          npx firebase-tools emulators:exec --project demo-order-flow --only firestore "node --test approval-security.test.mjs"
