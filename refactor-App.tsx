@@ -32,6 +32,7 @@ import { buildFactoryItemProgress } from './orderProgress'; import { countMLivre
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
 import { deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
+import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -276,11 +277,10 @@ export default function App() {
   ]);
 
   // Derived lists
-  const allPedidos = useMemo(() => {
-    if (!deliveredPedidos.length) return pedidos;
-    const seen = new Set(pedidos.map((p) => p.id));
-    return [...pedidos, ...deliveredPedidos.filter((p) => !seen.has(p.id))];
-  }, [pedidos, deliveredPedidos]);
+  const allPedidos = useMemo(
+    () => mergeDeliveredOrders(pedidos, deliveredPedidos),
+    [pedidos, deliveredPedidos]
+  );
 
   const clientesDisponiveis = useMemo(
     () => deriveAvailableClients(cachedClientes, allPedidos),
