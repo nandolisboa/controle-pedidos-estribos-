@@ -32,8 +32,9 @@ jobs:
           # Overlay candidate is only compiled/tested in this no-deploy workflow.
           cp refactor-App.tsx app/src/App.tsx
           cp orderPayload.ts app/src/orderPayload.ts
+          cp orderProgress.ts app/src/orderProgress.ts
           python3 visual_fabrica_azul.py app
-          cp regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts app/
+          cp regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts orderProgress.test.ts app/
       - name: Instalação limpa e congelada
         working-directory: app
         run: bun install --frozen-lockfile
@@ -42,11 +43,11 @@ jobs:
         run: bun add --no-save @testing-library/react@16.3.2 @testing-library/dom@10.4.1 happy-dom@20.8.4
       - name: Testes de regras puras e fluxos com dados fictícios
         working-directory: app
-        run: bun test regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts
+        run: bun test regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts orderProgress.test.ts
       - name: Verificar tipos e build de produção sem publicar
         working-directory: app
         run: |
-          rm regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts
+          rm regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts orderProgress.test.ts
           bun run lint
           bun run build --base /controle-pedidos-estribos-/
 
