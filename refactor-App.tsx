@@ -30,7 +30,7 @@ import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';
 import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
 import { deriveMLivreOrderLists } from './mlivreLists';
-import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists';
+import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -281,20 +281,10 @@ export default function App() {
     return [...pedidos, ...deliveredPedidos.filter((p) => !seen.has(p.id))];
   }, [pedidos, deliveredPedidos]);
 
-  const clientesDisponiveis = useMemo(() => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const nome of [...cachedClientes, ...allPedidos.map((p) => p.cliente)]) {
-      const clean = String(nome || '').trim();
-      if (!clean || clean === 'M.LIVRE') continue;
-      const key = clean.toLocaleLowerCase('pt-BR');
-      if (!seen.has(key)) {
-        seen.add(key);
-        out.push(clean);
-      }
-    }
-    return out.sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [cachedClientes, allPedidos]);
+  const clientesDisponiveis = useMemo(
+    () => deriveAvailableClients(cachedClientes, allPedidos),
+    [cachedClientes, allPedidos]
+  );
 
   const sortedAll = useMemo(() => ordenarPedidos(allPedidos), [allPedidos]);
 
