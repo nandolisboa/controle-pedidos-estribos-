@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -143,7 +143,7 @@ export default function App() {
     }
 
     const toastId = `${id}-${Date.now()}`;
-    setToasts((prev) => [...prev.slice(-2), { id: toastId, title, body }]);
+    setToasts((prev) => appendToastNotice(prev, { id: toastId, title, body }));
     const timerId = window.setTimeout(() => {
       toastTimersRef.current.delete(timerId);
       setToasts((prev) => prev.filter((t) => t.id !== toastId));
