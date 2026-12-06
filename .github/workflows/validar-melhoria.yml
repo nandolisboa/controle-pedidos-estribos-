@@ -1,0 +1,32 @@
+name: Validar organização sem publicar
+on:
+  push:
+    branches: [melhoria-organizacao-segura]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Testar ajuste visual isoladamente
+        run: python3 -m unittest -v test_visual_fabrica_azul.py
+      - name: Conferir pacote e preparar fonte
+        run: |
+          echo '0128ef9a6e4946b830716199ce690ac0c439ada066a4058521b3a27219d53121  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          python3 visual_fabrica_azul.py app
+      - name: Instalar dependências
+        working-directory: app
+        run: bun install --frozen-lockfile
+      - name: Verificar tipos
+        working-directory: app
+        run: bun run lint
+      - name: Compilar sem publicar
+        working-directory: app
+        run: bun run build --base /controle-pedidos-estribos-/
