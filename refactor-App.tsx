@@ -27,7 +27,7 @@ import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 
 import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
-import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';
+import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';import { hasProductionItems } from './hasProductionItems';
 import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts'; import { getFactoryItemWeightKey } from './factoryItemWeightKey';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
@@ -472,7 +472,7 @@ export default function App() {
       await updatePedidoStatus(
         pendingDeliverId,
         { entregue: true, entregueEm: ts },
-        pedido.itens.some((i) => i.tipo !== 'outro')
+        hasProductionItems(pedido.itens)
       );
       if (deliveredLoaded) {
         setDeliveredPedidos((prev) => prependDeliveredOrder(prev, { ...pedido, entregue: true, entregueEm: ts }));
