@@ -56,3 +56,9 @@ Esta documentação registra progresso parcial, não certificação de comportam
 `removeToastNotice.ts` substitui em `refactor-App.tsx` o filtro inline usado quando termina o temporizador de um toast. A função pura remove todas as entradas cujo `id` corresponda ao aviso expirado, mantém a ordem dos demais elementos e retorna uma nova lista — inclusive quando não há correspondência — como fazia `Array.prototype.filter`; não altera temporizadores, o estado React ou a apresentação.
 
 `removeToastNotice.test.ts` compara com a expressão anterior usando fixtures sintéticas para lista vazia, ausência do id, ids repetidos e remoção normal, além de verificar ordenação e não mutação. O workflow `validar-refatoracao-isolada.yml` copia helper e teste para a cópia temporária do ZIP, executa o teste e remove o arquivo de teste antes de lint/build. Nenhuma interface, persistência, autenticação ou serviço real foi acionado.
+
+## Extração isolada: busca por id de pedido
+
+`orderLookup.ts` substitui no `refactor-App.tsx` as chamadas diretas a `Array.find` usadas para localizar o pedido em edição, exclusão, entrega e ações da fábrica. A função é somente uma projeção da operação original: retorna o primeiro item cujo `id === id` e mantém o resultado `undefined` quando não há correspondência. O chamador conserva as mesmas guardas condicionais e o mesmo tratamento de ausência; não se move estado, autenticação, persistência ou I/O.
+
+`orderLookup.test.ts` caracteriza a saída em fixtures sintéticas comparando-a diretamente com a expressão inline anterior, cobrindo lista vazia, id ausente, id vazio e duplicatas (inclusive identidade do primeiro registro), sem mutar a lista. O workflow `validar-refatoracao-isolada.yml` copia o helper para `app/src`, copia e executa o teste na cópia temporária e o remove antes do lint/build. A validação não publica e não usa Firebase real.
