@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient } from './cachedClientPolicy';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -333,7 +333,7 @@ export default function App() {
 
       if (!pendingLaunch.mLivre) {
         const nome = pendingLaunch.cliente.trim();
-        if (nome && !cachedClientes.some((c) => c.toLowerCase() === nome.toLowerCase())) {
+        if (shouldAddCachedClient(cachedClientes, nome)) {
           const updated = [...cachedClientes, nome].sort((a, b) => a.localeCompare(b, 'pt-BR'));
           setCachedClientes(updated);
           writeCachedClientes(updated);
