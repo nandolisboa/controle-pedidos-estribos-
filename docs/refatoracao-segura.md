@@ -1,33 +1,40 @@
 # Revisão técnica isolada do Controle de Pedidos
 
-## Etapa incremental atual — 6 de dezembro de 2026
+## Objetivo e limites
 
-Branch de trabalho: `refactor/isolated-validation-baseline` (não integrar à `main` sem autorização). Esta etapa extrai a construção do payload de gravação de pedidos de `App.tsx` para a função pura `orderPayload.ts`, cobrindo criação, edição preservada, alteração de estribos, M.Livre e pedidos compostos só por outros materiais. A função mantém os mesmos campos, regras de status, pesos, identificadores e datas determinísticas; o código que efetua `addPedido`/`updatePedido` e as atualizações de estado continua no App.
+A branch `refactor/isolated-validation-baseline` é uma linha de revisão/refatoração, ainda em andamento. A validação compila uma cópia temporária do aplicativo e executa testes com dados fictícios. Ela não altera o ZIP de entrada, `main`, o site oficial, Firebase de produção, regras, schema ou dados. O workflow dedicado não publica artefatos e não tem etapas de deploy. Não foi feito teste autenticado nem gravação real.
 
-O `App.tsx` candidato passou de 1.458 para 1.380 linhas (redução de 78 linhas); a lógica extraída ficou em módulo de 91 linhas. Foram adicionados testes unitários puros com dados sintéticos. Esta é uma etapa parcial, não uma refatoração completa.
+O ZIP de entrada continua sendo `controle-pedidos-fabrica-ordem-v1.zip`, com SHA-256 esperado `0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711`. As extrações de código são overlays armazenados fora do ZIP e apenas mapeados à cópia temporária em CI.
 
-## Isolamento do publicador
+## Progresso da refatoração
 
-A fonte oficial segue encapsulada em `controle-pedidos-fabrica-ordem-v1.zip`. Seu SHA-256 esperado permanece `0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711`; nesta etapa o ZIP e a configuração do publicador oficial permanecem byte a byte inalterados. A cópia candidata fica fora dele em `refactor-App.tsx` e `orderPayload.ts`, e o workflow de revisão a sobrepõe somente à pasta temporária `app/` criada pelo job de CI. Assim, o overlay é compilado e testado em CI, mas não alimenta o fluxo oficial de publicação. Integrar a refatoração ao ZIP exige uma etapa futura específica, preservando primeiro a verificação de hash/publicação existente e uma revisão do efeito operacional.
+- A branch mantém o baseline isolado e a validação automatizada (transformação visual, instalação congelada, testes, tipos, build e emulador Firestore demo).
+- `refactor-App.tsx` serve como composição candidata, sem alterar o fonte empacotado. Na primeira extração, a construção do payload de escrita foi movida a `orderPayload.ts`, com testes sintéticos de criação, edição preservada/alterada, M.Livre e pedidos somente com outros materiais.
+- Nesta etapa, `orderProgress.ts` extrai a transição pura de progresso de um item da fábrica (`buildFactoryItemProgress`). O helper é integrado ao `refactor-App.tsx`; a busca e o envio ao Firebase permanecem no componente chamador, portanto não muda a fronteira de persistência.
+- `orderProgress.test.ts` cobre alternância do índice, precedência entre array/item, retirada de estado pronto, exclusão de outros materiais da indexação e índices sem item. Todos os casos são sintéticos.
+- `validar-refatoracao-isolada.yml` copia o novo módulo e seus testes para a cópia descartável e os inclui no teste Bun e na validação de tipos/build.
 
-O ajuste visual azul continua sendo aplicado pelo script existente ao app temporário, nunca ao ZIP original. Não foram alteradas regras, credenciais ou configurações do Firebase; não foram usados dados reais, autenticação ou gravações de pedidos.
+## Estrutura e dependências
 
-## Análise da arquitetura e dependências
+O ZIP original já separa algumas responsabilidades em `src/components/` (formulário, cartões, fábrica, diálogos, impressão e aprovação), `src/utils.ts`, `src/types.ts`, `src/firebase.ts`, `src/avisos.ts` e `src/cacheClientes.ts`. `App.tsx` ainda coordena estado, autenticação, listeners e fluxos. As extrações atuais são incrementais; não movem componentes nem remodelam fluxos.
 
-A fonte foi inspecionada dentro do ZIP. `App.tsx` concentrava estado, listeners, composição e handlers; componentes já separados incluem `OrderForm` (que distribui campos, itens e rodapé entre subcomponentes), `OrderCard`, `FactoryView`, diálogos, aprovação e impressão. As regras puras estão em `utils.ts`; autenticação/persistência ficam em `firebase.ts`; cache de clientes e avisos já estão separados. O recorte desta etapa foi o construtor de payload, sem tocar nos listeners Firebase ou no ciclo de vida dos componentes.
+A auditoria de imports não encontrou uso direto no código-fonte para alguns pacotes candidatos, mas isso não comprova que sejam dispensáveis em plugins, tooling, dependências transitivas ou publicação. `package.json`, `bun.lock` e a dependência Motion foram preservados; nenhuma dependência foi removida ou atualizada.
 
-O manifesto e o lockfile foram preservados, incluindo `motion`. Uma busca preliminar por imports diretos não prova que dependências são dispensáveis no bundling, nos plugins ou nas etapas de publicação; não houve remoção nem atualização. Uma auditoria completa precisa seguir o grafo de dependências do ZIP, `vite.config.ts`, lockfile, assets públicos, scripts e execução limpa.
+## Segurança e validação
 
-## Validação
+- A cópia do ZIP é verificada antes do build; a transformação visual ocorre somente em `app/`, dentro do job.
+- O overlay `refactor-App.tsx`, `orderPayload.ts` e `orderProgress.ts` é aplicado apenas à cópia temporária; não está incorporado ao ZIP oficial.
+- Os testes de caracterização existentes e os novos testes puros usam dados inventados; nenhuma conta ou credencial de produção é usada.
+- A verificação de autorização roda somente no Firestore Emulator com o ID demo `demo-order-flow`.
+- O job de validação usa somente permissão `contents: read`; não tem artefatos Pages, `deploy-pages`, credenciais ou gravação em serviços reais.
+- O status de CI deve ser conferido novamente para cada novo commit; aprovações anteriores não substituem o resultado do workflow atualizado.
 
-O workflow `validar-refatoracao-isolada.yml` é branch-only e não publica nem faz deploy. Valida: hash original do ZIP; testes do transformador visual; overlay candidato; instalação congelada; testes existentes e novos com Bun; TypeScript e build com base correta. O segundo job executa os testes de regras no Firestore Emulator em projeto `demo-order-flow`, sem Firebase real.
+## Ainda não concluído
 
-Após o commit da etapa, conferir os resultados reais do GitHub Actions antes de tratar o código como validado. A máquina de trabalho não dispõe de Bun/Node/Git para repetir esses comandos localmente. Testes automatizados e build não substituem verificação manual autenticada dos fluxos; nenhum teste autenticado foi realizado.
+1. A refatoração integral de `App.tsx` não foi feita; restam fluxos e responsabilidades a mapear e extrair com testes de caracterização.
+2. A branch ainda precisa de revisão técnica completa e execução de CI atual após a integração do helper de progresso.
+3. Não foi realizada validação manual autenticada dos fluxos, nem testes em produção; isso continua fora do escopo autorizado desta branch.
+4. Não há PR nem merge autorizado. Nenhum deploy ou alteração oficial deve ser inferido a partir deste trabalho.
+5. Qualquer revisão futura de dependências requer verificar configurações, plugins, tooling, importações transitivas e artefatos de publicação antes de considerar remoções.
 
-## O que falta
-
-- Aguardar e revisar os checks do commit na branch isolada; corrigir eventuais falhas antes de avançar.
-- Acrescentar testes de caracterização adicionais e refatorar incrementalmente os grupos de listeners/estado de `App.tsx`, seleção e handlers, sem alterar a ordem de filas nem os IDs de documentos.
-- Confirmar comportamento dos fluxos autenticados de pedidos, fábrica, M.Livre, aprovação e entrega num ambiente de teste autorizado; nenhum dado real.
-- Auditar dependências com evidência de bundling e execução limpa; manter Motion até prova técnica segura para eventual remoção.
-- Planejar como levar um candidato aceito ao ZIP de publicação sem enfraquecer o checksum e o publicador. Nada foi mesclado nem publicado nesta etapa.
+Esta documentação registra progresso parcial, não certificação de comportamento total nem autorização de publicação.
