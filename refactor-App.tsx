@@ -31,7 +31,7 @@ import { buildPedidoWritePayload } from './orderPayload';
 import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
-import { deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
+import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 
 export default function App() {
@@ -97,11 +97,7 @@ export default function App() {
   const [confirmingVisto, setConfirmingVisto] = useState(false);
 
   const [formResetKey, setFormResetKey] = useState(0);
-  const [pdfPreview, setPdfPreview] = useState<{
-    pedidos: Pedido[];
-    titulo: string;
-    emittedAt: number;
-  } | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<ReturnType<typeof buildPdfPreviewData>>(null);
   const [printRequestId, setPrintRequestId] = useState(0);
   const [printData, setPrintData] = useState<{
     pedidos: Pedido[];
@@ -382,7 +378,7 @@ export default function App() {
     (id: string) => {
       const p = allPedidos.find((x) => x.id === id);
       if (!p) return;
-      setPdfPreview({ pedidos: [p], titulo: 'Pedido de Produção', emittedAt: Date.now() });
+      setPdfPreview(buildPdfPreviewData([p], 'Pedido de Produção', Date.now()));
     },
     [allPedidos]
   );
@@ -393,7 +389,7 @@ export default function App() {
       showError('Nenhum pedido em produção para imprimir.');
       return;
     }
-    setPdfPreview({ pedidos: lista, titulo: 'Pedidos em Produção', emittedAt: Date.now() });
+    setPdfPreview(buildPdfPreviewData(lista, 'Pedidos em Produção', Date.now()));
   };
 
   const handlePdfGeral = () => {
@@ -402,7 +398,7 @@ export default function App() {
       showError('Nenhum pedido ativo para imprimir.');
       return;
     }
-    setPdfPreview({ pedidos: lista, titulo: 'Relação de Pedidos', emittedAt: Date.now() });
+    setPdfPreview(buildPdfPreviewData(lista, 'Relação de Pedidos', Date.now()));
   };
 
   const handlePdfFactory = (lista: Pedido[], mLivre: boolean) => {
@@ -410,11 +406,8 @@ export default function App() {
       showError('Nenhum pedido em produção para imprimir.');
       return;
     }
-    setPdfPreview({
-      pedidos: lista,
-      titulo: mLivre ? 'Pedidos em Produção · M.Livre' : 'Pedidos em Produção',
-      emittedAt: Date.now(),
-    });
+    const titulo = mLivre ? 'Pedidos em Produção · M.Livre' : 'Pedidos em Produção';
+    setPdfPreview(buildPdfPreviewData(lista, titulo, Date.now()));
   };
 
   const atualizarPedidos = async () => {
@@ -437,7 +430,7 @@ export default function App() {
       showError('Nenhum pedido M.Livre ativo para imprimir.');
       return;
     }
-    setPdfPreview({ pedidos: lista, titulo: 'Relação de Pedidos · M.Livre', emittedAt: Date.now() });
+    setPdfPreview(buildPdfPreviewData(lista, 'Relação de Pedidos · M.Livre', Date.now()));
   };
 
   const handleDeleteMLivreDayConfirm = async () => {

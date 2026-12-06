@@ -29,3 +29,20 @@ export function deriveMLivrePrintList(
     ...prontosMLivrePorDia.flatMap(([, pedidosDoDia]) => pedidosDoDia),
   ];
 }
+
+
+export interface PdfPreviewData {
+  pedidos: Pedido[];
+  titulo: string;
+  emittedAt: number;
+}
+
+/** Creates the same preview payload used by App, or null for an empty print list. */
+export function buildPdfPreviewData(
+  pedidos: readonly Pedido[],
+  titulo: string,
+  emittedAt: number,
+): PdfPreviewData | null {
+  if (!pedidos.length) return null;
+  return { pedidos: [...pedidos], titulo, emittedAt };
+}

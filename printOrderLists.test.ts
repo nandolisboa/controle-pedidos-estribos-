@@ -3,6 +3,7 @@ import {
   deriveGeneralPrintList,
   deriveMLivrePrintList,
   deriveProductionPrintList,
+  buildPdfPreviewData,
 } from './src/printOrderLists';
 import { agruparProntosPorDia } from './src/utils';
 import type { Pedido } from './src/types';
@@ -59,6 +60,18 @@ const mlivreReadyByDay: Array<[string, Pedido[]]> = [
 ];
 
 describe('PDF order-list derivation', () => {
+  test('builds the preview payload or returns null for an empty print list', () => {
+    const row = pedido('one');
+    expect(buildPdfPreviewData([], 'Title', 123)).toBeNull();
+    expect(buildPdfPreviewData([row], 'Pedido de Produção', 456)).toEqual({
+      pedidos: [row], titulo: 'Pedido de Produção', emittedAt: 456,
+    });
+    const list = [row];
+    const snapshot = [...list];
+    buildPdfPreviewData(list, 'Title', 789);
+    expect(list).toEqual(snapshot);
+  });
+
   test('preserves the former App filtering and pending-before-ready ordering', () => {
     expect(deriveProductionPrintList(sortedAll)).toEqual(legacyProductionList(sortedAll));
     expect(deriveGeneralPrintList(sortedAll)).toEqual(legacyGeneralList(sortedAll));
