@@ -1,0 +1,48 @@
+name: Testar fluxos do formulário (sem publicar)
+on:
+  push:
+    branches: [testes-fluxos-formulario, main]
+    paths:
+      - 'controle-pedidos-fabrica-ordem-v1.zip'
+      - 'formulario_fluxos.test.tsx'
+      - 'visual_fabrica_azul.py'
+      - '.github/workflows/testes-formulario.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'controle-pedidos-fabrica-ordem-v1.zip'
+      - 'formulario_fluxos.test.tsx'
+      - 'visual_fabrica_azul.py'
+      - '.github/workflows/testes-formulario.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Preparar a mesma fonte do site
+        run: |
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          python3 visual_fabrica_azul.py app
+          cp formulario_fluxos.test.tsx app/
+      - name: Instalar dependências do app
+        working-directory: app
+        run: bun install --frozen-lockfile
+      - name: Instalar ferramentas de teste temporárias
+        working-directory: app
+        run: bun add --no-save @testing-library/react@16.3.2 @testing-library/dom@10.4.1 happy-dom@20.8.4
+      - name: Testar fluxos com dados fictícios
+        working-directory: app
+        run: bun test formulario_fluxos.test.tsx
+      - name: Conferir tipos e compilar sem publicação
+        working-directory: app
+        run: |
+          rm formulario_fluxos.test.tsx
+          bun run lint
+          bun run build --base /controle-pedidos-estribos-/
