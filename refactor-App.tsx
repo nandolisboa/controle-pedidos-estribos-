@@ -16,7 +16,7 @@ import {
   updatePedidoStatus,
 } from './firebase';
 import type { Pedido, PedidoWritePayload, StatusFiltro, TabKey, ToastNotice, UserRole } from './types';
-import { agruparProntosPorDia, compararItensMLivre, dataEntradaDoPedido, dataPedidoPronto, embalagemDoItem, filtrarPedidos, fmtDataHora, infoTelaDoItem, ordenarPedidos, textoQtdOutro } from './utils';
+import { agruparProntosPorDia, compararItensMLivre, dataPedidoPronto, embalagemDoItem, filtrarPedidos, fmtDataHora, infoTelaDoItem, ordenarPedidos, textoQtdOutro } from './utils';
 import { LoginScreen } from './components/LoginScreen';
 import { ApprovalWorkspace } from './components/ApprovalWorkspace';
 import { OrderForm, type DraftOrderPayload } from './components/OrderForm';
@@ -28,7 +28,7 @@ import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';
-import { buildFactoryItemProgress } from './orderProgress';
+import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility';
 
@@ -320,36 +320,7 @@ export default function App() {
 
   const prontosMLivrePorDia = useMemo(() => agruparProntosPorDia(prontosMLivre), [prontosMLivre]);
 
-  const fabricaMLivrePendentesCount = useMemo(
-    () =>
-      pedidos.filter(
-        (p) => p.mLivre && !p.entregue && !p.pronto && p.itens.some((i) => i.tipo !== 'outro')
-      ).length,
-    [pedidos]
-  );
-
-  const gruposMLivreProntosNaoVistos = useMemo(() => {
-    const map = new Map<string, Pedido[]>();
-    for (const p of pedidos) {
-      if (!p.mLivre) continue;
-      const dia = dataEntradaDoPedido(p);
-      const arr = map.get(dia);
-      if (arr) arr.push(p);
-      else map.set(dia, [p]);
-    }
-    const grupos: Pedido[] = [];
-    for (const ps of map.values()) {
-      const hasUndelivered = ps.some((p) => !p.entregue);
-      const allReady = ps.length > 0 && ps.every((p) => p.pronto);
-      const anyUnseen = ps.some(
-        (p) => !p.mLivreVisto || (Number(p.prontoEm) > 0 && Number(p.mLivreVistoEm || 0) < Number(p.prontoEm))
-      );
-      if (hasUndelivered && allReady && anyUnseen) {
-        grupos.push(...ps);
-      }
-    }
-    return grupos;
-  }, [pedidos]);
+  const fabricaMLivrePendentesCount = useMemo(() => countMLivreFactoryPending(pedidos), [pedidos]); const gruposMLivreProntosNaoVistos = useMemo(() => deriveMLivreReadyUnseenGroups(pedidos), [pedidos]);
 
   const hasMLivreVistoPendente = gruposMLivreProntosNaoVistos.length > 0;
 
