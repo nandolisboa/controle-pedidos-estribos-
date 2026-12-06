@@ -33,6 +33,7 @@ import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
+import { canConfirmOrderReady } from './orderReadiness';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -549,10 +550,7 @@ export default function App() {
   const handleConfirmOrderReady = useCallback(
     async (pedidoId: string) => {
       const pedido = pedidos.find((p) => p.id === pedidoId);
-      if (!pedido || pedido.pronto) return;
-      const estribos = pedido.itens.filter((i) => i.tipo !== 'outro');
-      const marcados = pedido.estribosProntos || estribos.map((i) => i.pronto === true);
-      if (!estribos.length || marcados.length !== estribos.length || !marcados.every(Boolean)) return;
+      if (!canConfirmOrderReady(pedido)) return;
       try {
         await updatePedidoStatus(pedidoId, { pronto: true, prontoEm: Date.now() });
       } catch (err) {
