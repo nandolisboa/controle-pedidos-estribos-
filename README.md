@@ -16,3 +16,5 @@ O script `visual_fabrica_azul.py` contém o ajuste visual de forma legível. Ele
 - Não alterar credenciais, regras do Firebase ou dados de pedidos sem revisão específica.
 - Alterações em `main` que afetem o publicador oficial podem disparar a publicação. Revisar e obter autorização antes de integrá-las.
 - Compilação e testes automatizados não substituem teste funcional autenticado dos fluxos de pedidos, fábrica e conferência.
+
+A fonte de `src/App.tsx` mantém o fluxo principal; `src/avisos.ts` concentra as notificações e `src/cacheClientes.ts`, o cache local de clientes. Os testes `regras_pedidos.test.ts` usam somente dados fictícios para verificar pacotes, ordenação e status, sem acesso ao Firebase.
