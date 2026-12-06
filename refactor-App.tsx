@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -300,7 +300,7 @@ export default function App() {
     setSavingOrder(true);
     try {
       const anterior = pendingLaunch.editingId
-        ? allPedidos.find((x) => x.id === pendingLaunch.editingId) || null
+        ? findOrderById(allPedidos, pendingLaunch.editingId) || null
         : null;
 
       const agora = Date.now();
@@ -342,7 +342,7 @@ export default function App() {
 
   const handleEditPedido = useCallback(
     (id: string) => {
-      const p = allPedidos.find((x) => x.id === id);
+      const p = findOrderById(allPedidos, id);
       if (!p) return;
       setDuplicatingPedido(null);
       setEditingPedido(p);
@@ -354,7 +354,7 @@ export default function App() {
 
   const handleDuplicatePedido = useCallback(
     (id: string) => {
-      const p = allPedidos.find((x) => x.id === id);
+      const p = findOrderById(allPedidos, id);
       if (!p) return;
       setEditingPedido(null);
       setDuplicatingPedido(p);
@@ -366,7 +366,7 @@ export default function App() {
 
   const handlePdfPedido = useCallback(
     (id: string) => {
-      const p = allPedidos.find((x) => x.id === id);
+      const p = findOrderById(allPedidos, id);
       if (!p) return;
       setPdfPreview(buildPdfPreviewData([p], 'Pedido de Produção', Date.now()));
     },
@@ -464,7 +464,7 @@ export default function App() {
 
   const handleDeliverConfirm = async () => {
     if (!pendingDeliverId) return;
-    const pedido = pedidos.find((p) => p.id === pendingDeliverId);
+    const pedido = findOrderById(pedidos, pendingDeliverId);
     if (!pedido) return;
     setDeliveringOrder(true);
     try {
@@ -506,7 +506,7 @@ export default function App() {
 
   const handleToggleFactoryItem = useCallback(
     async (pedidoId: string, itemIdx: number, pesoKg?: number) => {
-      const pedido = pedidos.find((p) => p.id === pedidoId);
+      const pedido = findOrderById(pedidos, pedidoId);
       if (!pedido) return;
       const nextProgress = buildFactoryItemProgress(pedido, itemIdx);
       if (!nextProgress) return;
@@ -524,7 +524,7 @@ export default function App() {
 
   const handleConfirmOrderReady = useCallback(
     async (pedidoId: string) => {
-      const pedido = pedidos.find((p) => p.id === pedidoId);
+      const pedido = findOrderById(pedidos, pedidoId);
       if (!canConfirmOrderReady(pedido)) return;
       try {
         await updatePedidoStatus(pedidoId, { pronto: true, prontoEm: Date.now() });
@@ -572,8 +572,8 @@ export default function App() {
 
   if (role === 'patrao') return <ApprovalWorkspace user={user} canReview={false} />;
 
-  const pendingDeletePedido = pendingDeleteId ? allPedidos.find((p) => p.id === pendingDeleteId) : null;
-  const pendingDeliverPedido = pendingDeliverId ? pedidos.find((p) => p.id === pendingDeliverId) : null;
+  const pendingDeletePedido = pendingDeleteId ? findOrderById(allPedidos, pendingDeleteId) : null;
+  const pendingDeliverPedido = pendingDeliverId ? findOrderById(pedidos, pendingDeliverId) : null;
 
   const {
     showActiveSection,
