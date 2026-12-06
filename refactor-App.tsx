@@ -28,7 +28,7 @@ import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';import { hasProductionItems } from './hasProductionItems';
-import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts'; import { getFactoryItemWeightKey } from './factoryItemWeightKey';
+import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts'; import { buildFactoryItemWeightMap } from './factoryItemWeightMap';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
@@ -512,10 +512,7 @@ export default function App() {
       if (!nextProgress) return;
       const { estribosProntos, retirarDePronto } = nextProgress;
       try {
-        const pesoKey = getFactoryItemWeightKey(pedido.mLivre, itemIdx);
-        const pesoKgPorItem = pesoKg !== undefined
-          ? { ...(pedido.pesoKgPorItem || {}), [pesoKey]: pesoKg }
-          : undefined;
+        const pesoKgPorItem = buildFactoryItemWeightMap(pedido.pesoKgPorItem, pedido.mLivre, itemIdx, pesoKg);
         await updateItemProgress(pedidoId, estribosProntos, retirarDePronto, pesoKgPorItem);
       } catch (err) {
         console.error('Erro ao atualizar item:', err);
