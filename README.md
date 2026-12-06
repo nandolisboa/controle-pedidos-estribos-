@@ -8,7 +8,7 @@ O script `visual_fabrica_azul.py` contém o ajuste visual de forma legível. Ele
 
 ## Testes sem publicação
 
-`python3 -m unittest test_visual_fabrica_azul.py` testa o ajuste isoladamente. O fluxo `validar-melhoria.yml` também extrai o pacote, aplica o ajuste, valida os tipos e compila em ambiente de teste; não tem etapa de deploy nem acesso aos dados reais.
+`python3 -m unittest test_visual_fabrica_azul.py` testa o ajuste isoladamente. O fluxo `validar-melhoria.yml` também extrai o pacote, aplica o ajuste, valida os tipos e compila em ambiente de teste; não tem etapa de deploy nem acesso aos dados reais. A branch de revisão também usa `validar-refatoracao-isolada.yml` para testar overlays e helpers puros (incluindo `availableClients.ts`) na cópia temporária, com Bun, lint, build e emulador demo; esse fluxo não publica.
 
 ## Cuidados antes de qualquer publicação
 
