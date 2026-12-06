@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -136,7 +136,7 @@ export default function App() {
 
   const pushNotice = useCallback((title: string, body: string, id: string, testar = false) => {
     if (avisosRef.current.som) tocarSom();
-    if ((document.hidden || testar) && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    if (shouldShowBrowserNotification(document.hidden || testar, typeof window !== 'undefined', typeof window !== 'undefined' && 'Notification' in window, typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported')) {
       void exibirAvisoNavegador(title, body, id).then((ok) => {
         if (testar) setAvisoTeste(ok ? 'Aviso enviado ao navegador. Se não apareceu, confira as permissões e o Não Perturbe.' : 'O navegador não conseguiu exibir o aviso externo. O aviso dentro do app continua disponível.');
       });
