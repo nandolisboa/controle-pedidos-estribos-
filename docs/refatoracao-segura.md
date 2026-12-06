@@ -14,7 +14,9 @@ O ZIP de entrada continua sendo `controle-pedidos-fabrica-ordem-v1.zip`, com SHA
 - `orderProgress.test.ts` cobre alternância do índice, precedência entre array/item, retirada de estado pronto, exclusão de outros materiais da indexação e índices sem item. Todos os casos são sintéticos.
 - Nesta etapa, `mlivreLists.ts` extrai a derivação pura das listas ativas/prontas de M.Livre: filtro de data, busca normalizada por observação/horário/medida/material e ordenação de exibição. O componente segue responsável pelos dados e estado; o helper é integrado ao `refactor-App.tsx`, sem mexer em carregamento, persistência, agrupamento de prontos ou interface.
 - `mlivreLists.test.ts` compara a extração com a lógica inline anterior em cenários de busca e data, cobre pedidos normais/entregues e status, e verifica que a derivação não muda o snapshot nem a ordem original dos itens. Fixtures são sintéticas.
-- `validar-refatoracao-isolada.yml` mapeia os três módulos candidatos e seus testes somente para a cópia descartável; o teste novo participa de Bun, tipos e build.
+- Nesta etapa, `orderSectionVisibility.ts` extrai a decisão pura de exibição/abertura das seções de pedidos normais e M.Livre (status, busca, contagens e estados de abertura). App continua passando os dados e controlando a interface; autenticação, estado, carregamento e persistência não foram movidos.
+- `orderSectionVisibility.test.ts` compara a extração com uma cópia de compatibilidade das expressões inline anteriores e cobre combinações dos cinco status, busca vazia/com espaços/com termo, contagens, abertura manual e filtros de data/busca M.Livre, usando apenas dados sintéticos.
+- `validar-refatoracao-isolada.yml` mapeia os quatro módulos candidatos e seus testes somente para a cópia descartável; o teste novo participa de Bun, tipos e build.
 
 ## Estrutura e dependências
 
@@ -25,7 +27,7 @@ A auditoria de imports não encontrou uso direto no código-fonte para alguns pa
 ## Segurança e validação
 
 - A cópia do ZIP é verificada antes do build; a transformação visual ocorre somente em `app/`, dentro do job.
-- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts` e `mlivreLists.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
+- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts`, `mlivreLists.ts` e `orderSectionVisibility.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
 - Os testes de caracterização existentes e os novos testes puros usam dados inventados; nenhuma conta ou credencial de produção é usada.
 - A verificação de autorização roda somente no Firestore Emulator com o ID demo `demo-order-flow`.
 - O job de validação usa somente permissão `contents: read`; não tem artefatos Pages, `deploy-pages`, credenciais ou gravação em serviços reais.
