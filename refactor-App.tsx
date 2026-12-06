@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -770,16 +770,10 @@ export default function App() {
                 resetKey={formResetKey}
                 clientesDisponiveis={clientesDisponiveis}
                 editingPedido={
-                  editingPedido && Boolean(editingPedido.mLivre) === (activeTab === 'mlivre')
-                    ? editingPedido
-                    : null
+                  selectOrderEditorSources(editingPedido, duplicatingPedido, activeTab === 'mlivre').editingPedido
                 }
                 duplicatingPedido={
-                  !editingPedido &&
-                  duplicatingPedido &&
-                  Boolean(duplicatingPedido.mLivre) === (activeTab === 'mlivre')
-                    ? duplicatingPedido
-                    : null
+                  selectOrderEditorSources(editingPedido, duplicatingPedido, activeTab === 'mlivre').duplicatingPedido
                 }
                 onCancelEdit={() => {
                   setEditingPedido(null);
