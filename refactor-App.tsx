@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -346,7 +346,7 @@ export default function App() {
       if (!p) return;
       setDuplicatingPedido(null);
       setEditingPedido(p);
-      setActiveTab(p.mLivre ? 'mlivre' : 'pedidos');
+      setActiveTab(getOrderEditorTab(p.mLivre));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [allPedidos]
@@ -358,7 +358,7 @@ export default function App() {
       if (!p) return;
       setEditingPedido(null);
       setDuplicatingPedido(p);
-      setActiveTab(p.mLivre ? 'mlivre' : 'pedidos');
+      setActiveTab(getOrderEditorTab(p.mLivre));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [allPedidos]
