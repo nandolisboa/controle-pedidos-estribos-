@@ -1,3 +1,6 @@
+Source: Web Fetch
+URL: https://raw.githubusercontent.com/nandolisboa/controle-pedidos-estribos-/refactor/isolated-validation-baseline/refactor-App.tsx
+---
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, ChevronDown, ChevronRight, Copy, FileText, LogOut, Pencil, Printer, RefreshCw, Search, Trash2, WifiOff, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -28,6 +31,7 @@ import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';
+import { buildFactoryItemProgress } from './orderProgress';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -601,14 +605,9 @@ export default function App() {
     async (pedidoId: string, itemIdx: number, pesoKg?: number) => {
       const pedido = pedidos.find((p) => p.id === pedidoId);
       if (!pedido) return;
-      const estribos = pedido.itens.filter((i) => i.tipo !== 'outro');
-      if (!estribos[itemIdx]) return;
-      const estribosProntos = estribos.map((item, idx) =>
-        idx === itemIdx
-          ? !Boolean(pedido.estribosProntos?.[idx] ?? item.pronto)
-          : Boolean(pedido.estribosProntos?.[idx] ?? item.pronto)
-      );
-      const retirarDePronto = pedido.pronto && !estribosProntos.every(Boolean);
+      const nextProgress = buildFactoryItemProgress(pedido, itemIdx);
+      if (!nextProgress) return;
+      const { estribosProntos, retirarDePronto } = nextProgress;
       try {
         const pesoKey = pedido.mLivre ? String(itemIdx) : `f${itemIdx}`;
         const pesoKgPorItem = pesoKg !== undefined
