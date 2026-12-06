@@ -25,7 +25,7 @@ import { FactoryView } from './components/FactoryView';
 import { ConfirmLaunchDialog, SimpleConfirmDialog } from './components/Dialogs';
 import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 
-import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos';
+import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos'; import { updateNoticePreferences } from './noticePreferences';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';import { hasProductionItems } from './hasProductionItems';
 import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts'; import { buildFactoryItemWeightMap } from './factoryItemWeightMap';
@@ -88,7 +88,7 @@ export default function App() {
   const [avisoTeste, setAvisoTeste] = useState('');
   const mudarAvisos = (chave: keyof AvisosConfig, valor: boolean) => {
     if (chave === 'som' && valor) prepararSom();
-    const next = { ...avisosRef.current, [chave]: valor };
+    const next = updateNoticePreferences(avisosRef.current, chave, valor);
     avisosRef.current = next;
     setAvisos(next);
     try { localStorage.setItem(AVISOS_KEY, JSON.stringify(next)); } catch { /* Preferência apenas nesta sessão */ }
