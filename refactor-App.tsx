@@ -16,7 +16,7 @@ import {
   updatePedidoStatus,
 } from './firebase';
 import type { Pedido, PedidoWritePayload, StatusFiltro, TabKey, ToastNotice, UserRole } from './types';
-import { agruparProntosPorDia, compararItensMLivre, dataEntradaDoPedido, dataPedidoPronto, embalagemDoItem, filtrarPedidos, fmtDataHora, infoTelaDoItem, normalizarBusca, ordenarPedidos, ordenarPedidosMLivre, textoQtdOutro } from './utils';
+import { agruparProntosPorDia, compararItensMLivre, dataEntradaDoPedido, dataPedidoPronto, embalagemDoItem, filtrarPedidos, fmtDataHora, infoTelaDoItem, ordenarPedidos, textoQtdOutro } from './utils';
 import { LoginScreen } from './components/LoginScreen';
 import { ApprovalWorkspace } from './components/ApprovalWorkspace';
 import { OrderForm, type DraftOrderPayload } from './components/OrderForm';
@@ -29,6 +29,7 @@ import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibir
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';
 import { buildFactoryItemProgress } from './orderProgress';
+import { deriveMLivreOrderLists } from './mlivreLists';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -311,26 +312,10 @@ export default function App() {
     };
   }, [sortedAll, deferredBusca, filtroStatus]);
 
-  const { ativosMLivre, prontosMLivre } = useMemo(() => {
-    const termo = normalizarBusca(deferredMLivreBusca);
-    const ml = sortedAll.filter((p) => {
-      if (!p.mLivre) return false;
-      if (filtroMLivreData && (p.pronto && !p.entregue ? dataPedidoPronto(p) : dataEntradaDoPedido(p)) !== filtroMLivreData) return false;
-      if (termo) {
-        const matchObs = normalizarBusca(p.obs).includes(termo);
-        const matchHora = normalizarBusca(p.entregaMLivre).includes(termo);
-        const matchItem = p.itens.some(
-          (i) => normalizarBusca(i.medida).includes(termo) || normalizarBusca(i.material).includes(termo)
-        );
-        if (!matchObs && !matchHora && !matchItem) return false;
-      }
-      return true;
-    });
-    return {
-      ativosMLivre: ordenarPedidosMLivre(ml.filter((p) => !p.entregue && !p.pronto)),
-      prontosMLivre: ordenarPedidosMLivre(ml.filter((p) => !p.entregue && p.pronto)),
-    };
-  }, [sortedAll, deferredMLivreBusca, filtroMLivreData]);
+  const { ativosMLivre, prontosMLivre } = useMemo(
+    () => deriveMLivreOrderLists(sortedAll, deferredMLivreBusca, filtroMLivreData),
+    [sortedAll, deferredMLivreBusca, filtroMLivreData]
+  );
 
   const prontosMLivrePorDia = useMemo(() => agruparProntosPorDia(prontosMLivre), [prontosMLivre]);
 
