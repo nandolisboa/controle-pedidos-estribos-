@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -1121,7 +1121,7 @@ export default function App() {
                                           </td>
                                           <td className="px-3 py-3 min-w-[230px]">
                                             <ul className="space-y-1">
-                                              {p.itens.map((item, itemIndex) => ({item, itemIndex})).sort((a, b) => compararItensMLivre(a.item, b.item) || a.itemIndex - b.itemIndex).map(({item, itemIndex}) => (
+                                              {sortIndexedItems(p.itens, compararItensMLivre).map(({ item, itemIndex }) => (
                                                 <li key={itemIndex}>
                                                   <span className="font-semibold">{item.tipo !== 'outro' ? `${embalagemDoItem(item, true) === 'caixa' ? 'Cx ' : ''}${item.caixaNumero || itemIndex + 1} · ` : ''}{infoTelaDoItem(item)?.medida || item.medida || '—'}</span>
                                                   {' · '}{item.tipo === 'outro' ? (infoTelaDoItem(item) ? `${infoTelaDoItem(item)?.codigo} · ${infoTelaDoItem(item)?.bitola}` : item.codigo ? `${item.codigo} · ${item.bitola || ''}` : item.material || '—') : `${item.material || '—'} mm`}
