@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { shouldShowBrowserNotification } from './shouldShowBrowserNotification';
+import { shouldShowBrowserNotification } from './src/shouldShowBrowserNotification';
 
 type Permission = 'granted' | 'denied' | 'default' | 'unsupported';
 type Case = [string, boolean, boolean, boolean, Permission];
