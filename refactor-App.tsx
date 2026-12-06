@@ -30,6 +30,7 @@ import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';
 import { buildFactoryItemProgress } from './orderProgress';
 import { deriveMLivreOrderLists } from './mlivreLists';
+import { deriveOrderSectionVisibility } from './orderSectionVisibility';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -660,25 +661,28 @@ export default function App() {
   const pendingDeletePedido = pendingDeleteId ? allPedidos.find((p) => p.id === pendingDeleteId) : null;
   const pendingDeliverPedido = pendingDeliverId ? pedidos.find((p) => p.id === pendingDeliverId) : null;
 
-  const hasSearch = deferredBusca.trim().length > 0;
-  const showActiveSection =
-    filtroStatus === 'todos' || filtroStatus === 'urgente' || filtroStatus === 'produzindo';
-  const showProntosSection =
-    filtroStatus === 'todos' || filtroStatus === 'pronto' || (hasSearch && prontosNormais.length > 0);
-  const showEntreguesSection =
-    filtroStatus === 'todos' || filtroStatus === 'entregue' || (hasSearch && entreguesNormais.length > 0);
-  const showProntosOpen =
-    prontosOpen ||
-    filtroStatus === 'pronto' ||
-    (hasSearch && ativosNormais.length === 0 && prontosNormais.length > 0);
-  const showEntreguesOpen =
-    entreguesOpen ||
-    filtroStatus === 'entregue' ||
-    (hasSearch && ativosNormais.length === 0 && prontosNormais.length === 0 && entreguesNormais.length > 0);
-
-  const hasMLivreFilter = deferredMLivreBusca.trim().length > 0 || filtroMLivreData !== '';
-  const showMLivreProntosOpen =
-    mLivreProntosOpen || (hasMLivreFilter && ativosMLivre.length === 0 && prontosMLivre.length > 0);
+  const {
+    showActiveSection,
+    showProntosSection,
+    showEntreguesSection,
+    showProntosOpen,
+    showEntreguesOpen,
+    hasMLivreFilter,
+    showMLivreProntosOpen,
+  } = deriveOrderSectionVisibility({
+    status: filtroStatus,
+    busca: deferredBusca,
+    ativosNormaisCount: ativosNormais.length,
+    prontosNormaisCount: prontosNormais.length,
+    entreguesNormaisCount: entreguesNormais.length,
+    prontosOpen,
+    entreguesOpen,
+    buscaMLivre: deferredMLivreBusca,
+    dataMLivre: filtroMLivreData,
+    ativosMLivreCount: ativosMLivre.length,
+    prontosMLivreCount: prontosMLivre.length,
+    mLivreProntosOpen,
+  });
 
   return (
     <>
