@@ -31,6 +31,7 @@ import { buildPedidoWritePayload } from './orderPayload';
 import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
+import { deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -387,7 +388,7 @@ export default function App() {
   );
 
   const handlePdfProducao = () => {
-    const lista = sortedAll.filter((p) => !p.mLivre && !p.entregue && !p.pronto);
+    const lista = deriveProductionPrintList(sortedAll);
     if (!lista.length) {
       showError('Nenhum pedido em produção para imprimir.');
       return;
@@ -396,8 +397,7 @@ export default function App() {
   };
 
   const handlePdfGeral = () => {
-    const normais = sortedAll.filter((p) => !p.mLivre && !p.entregue);
-    const lista = [...normais.filter((p) => !p.pronto), ...agruparProntosPorDia(normais.filter((p) => p.pronto)).flatMap(([, pedidosDoDia]) => pedidosDoDia)];
+    const lista = deriveGeneralPrintList(sortedAll);
     if (!lista.length) {
       showError('Nenhum pedido ativo para imprimir.');
       return;
@@ -432,7 +432,7 @@ export default function App() {
   };
 
   const handlePdfMLivre = () => {
-    const lista = [...ativosMLivre, ...prontosMLivrePorDia.flatMap(([, pedidosDoDia]) => pedidosDoDia)];
+    const lista = deriveMLivrePrintList(ativosMLivre, prontosMLivrePorDia);
     if (!lista.length) {
       showError('Nenhum pedido M.Livre ativo para imprimir.');
       return;
