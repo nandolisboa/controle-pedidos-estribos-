@@ -1,6 +1,3 @@
-Source: Web Fetch
-URL: https://raw.githubusercontent.com/nandolisboa/controle-pedidos-estribos-/refactor/isolated-validation-baseline/refactor-App.tsx
----
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, ChevronDown, ChevronRight, Copy, FileText, LogOut, Pencil, Printer, RefreshCw, Search, Trash2, WifiOff, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
