@@ -3,7 +3,7 @@ import {
   prependDeliveredOrder,
   removeDeliveredOrdersById,
   replaceDeliveredOrderById,
-} from './deliveredOrderCache';
+} from './src/deliveredOrderCache';
 
 type Row = { id: string; value: string };
 const row = (id: string, value = id): Row => ({ id, value });
