@@ -20,11 +20,10 @@ jobs:
           bun-version: latest
       - name: Conferir fonte e ordem da fila
         run: |
-          echo '0128ef9a6e4946b830716199ce690ac0c439ada066a4058521b3a27219d53121  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          echo '6cca5a1543af4b4be90f797bf8ac9348eaa74e747c6de3973ddbf3bcf3ebfb13  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
-          echo 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnA9UGF0aCgnc3JjL0FwcC50c3gnKTtzPXAucmVhZF90ZXh0KCkKYT0iIiJhY3RpdmVUYWIgPT09ICdmYWJyaWNhLW1saXZyZScKICAgICAgICAgICAgICAgICAgICAgICAgPyAnYmcteWVsbG93LTEwMCB0ZXh0LXllbGxvdy05MDAgc2hhZG93LXhzJyIiIgpiPSIiImFjdGl2ZVRhYiA9PT0gJ2ZhYnJpY2EtbWxpdnJlJwogICAgICAgICAgICAgICAgICAgICAgICA/ICdiZy1zbGF0ZS0xMDAgdGV4dC1bIzJkNWI5YV0gcmluZy0xIHJpbmctaW5zZXQgcmluZy1bIzJkNWI5YV0gc2hhZG93LXhzJyIiIgphc3NlcnQgcy5jb3VudChhKT09MTtzPXMucmVwbGFjZShhLGIpO3Aud3JpdGVfdGV4dChzKQpwPVBhdGgoJ3NyYy9jb21wb25lbnRzL0ZhY3RvcnlWaWV3LnRzeCcpO3M9cC5yZWFkX3RleHQoKQphPSI/ICdib3JkZXIteWVsbG93LTMwMCBiZy15ZWxsb3ctMTAwLzQ1JyI7Yj0iPyAnYm9yZGVyLVsjMmQ1YjlhXSBiZy1zbGF0ZS01MCciO2Fzc2VydCBzLmNvdW50KGEpPT0xO3M9cy5yZXBsYWNlKGEsYikKYT0idGV4dC15ZWxsb3ctOTUwIGJvcmRlci1sLTQgYm9yZGVyLXllbGxvdy00MDAgcGwtMiI7Yj0idGV4dC1bIzJkNWI5YV0gYm9yZGVyLWwtNCBib3JkZXItWyMyZDViOWFdIHBsLTIiO2Fzc2VydCBzLmNvdW50KGEpPT0yO3M9cy5yZXBsYWNlKGEsYikKcC53cml0ZV90ZXh0KHMpCnByaW50KCdBYmEgYXRpdmEsIHTDrXR1bG9zIGUgY2FydMO1ZXMgZGUgRsOhYnJpY2EgTS5MaXZyZSBhanVzdGFkb3MgZW0gYXp1bDsgYWxlcnRhIGRlIHBlbmRlbnRlcyBwcmVzZXJ2YWRvLicpCg==' | base64 -d > /tmp/patch-fabrica-azul.py
-          (cd app && python3 /tmp/patch-fabrica-azul.py)
+          python3 visual_fabrica_azul.py app
           python3 - <<'PY'
           from pathlib import Path
           source = Path('app/src/components/FactoryView.tsx').read_text()
