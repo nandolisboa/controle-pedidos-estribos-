@@ -34,6 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds } from './mlivreReadyDeletion';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -323,7 +324,7 @@ export default function App() {
             mLivreVisto: Boolean(dados.mLivreVisto),
           };
           setDeliveredPedidos((prev) =>
-            prev.map((x) => (x.id === pendingLaunch.editingId ? editado : x))
+            replaceDeliveredOrderById(prev, editado)
           );
         }
       } else {
@@ -444,7 +445,7 @@ export default function App() {
     setDeletingOrder(true);
     try {
       await Promise.all(ids.map((id) => deletePedido(id)));
-      setDeliveredPedidos((prev) => prev.filter((p) => !ids.includes(p.id)));
+      setDeliveredPedidos((prev) => removeDeliveredOrdersById(prev, ids));
       if (ids.includes(editingPedido?.id || '')) setEditingPedido(null);
       if (ids.includes(duplicatingPedido?.id || '')) setDuplicatingPedido(null);
       setPendingDeleteMLivreDay(null);
@@ -461,7 +462,7 @@ export default function App() {
     setDeletingOrder(true);
     try {
       await deletePedido(pendingDeleteId);
-      setDeliveredPedidos((prev) => prev.filter((p) => p.id !== pendingDeleteId));
+      setDeliveredPedidos((prev) => removeDeliveredOrdersById(prev, [pendingDeleteId]));
       if (editingPedido?.id === pendingDeleteId) setEditingPedido(null);
       if (duplicatingPedido?.id === pendingDeleteId) setDuplicatingPedido(null);
       setPendingDeleteId(null);
@@ -486,10 +487,7 @@ export default function App() {
         pedido.itens.some((i) => i.tipo !== 'outro')
       );
       if (deliveredLoaded) {
-        setDeliveredPedidos((prev) => [
-          { ...pedido, entregue: true, entregueEm: ts },
-          ...prev.filter((p) => p.id !== pedido.id),
-        ]);
+        setDeliveredPedidos((prev) => prependDeliveredOrder(prev, { ...pedido, entregue: true, entregueEm: ts }));
       }
       setPendingDeliverId(null);
     } catch (err) {
