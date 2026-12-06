@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup'; import { formatMLivreConfirmationDay } from './formatMLivreConfirmationDay';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -1206,7 +1206,7 @@ export default function App() {
       <SimpleConfirmDialog
         open={Boolean(pendingDeleteMLivreDay)}
         title="Apagar pedidos prontos do dia"
-        message={`Deseja apagar todos os ${countMLivreReadyOrdersForDay(allPedidos, pendingDeleteMLivreDay || '')} pedidos prontos de ${pendingDeleteMLivreDay ? pendingDeleteMLivreDay.split('-').reverse().join('/') : ''}? Esta ação não pode ser desfeita.`}
+        message={`Deseja apagar todos os ${countMLivreReadyOrdersForDay(allPedidos, pendingDeleteMLivreDay || '')} pedidos prontos de ${formatMLivreConfirmationDay(pendingDeleteMLivreDay)}? Esta ação não pode ser desfeita.`}
         confirmLabel="Apagar pedidos do dia"
         confirmVariant="danger"
         busy={deletingOrder}
