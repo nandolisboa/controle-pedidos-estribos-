@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup'; import { formatMLivreConfirmationDay } from './formatMLivreConfirmationDay'; import { getNotificationTestMessage } from './notificationTestMessage';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup'; import { formatMLivreConfirmationDay } from './formatMLivreConfirmationDay'; import { getNotificationTestMessage } from './notificationTestMessage';import { getDisplayedTotalWeightKg } from './displayedOrderWeightKg';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -1106,9 +1106,7 @@ export default function App() {
                                   </thead>
                                   <tbody className="divide-y divide-slate-100">
                                     {pedidosDoDia.map((p) => {
-                                      const pesoTotal = Number(p.kg) > 0
-                                        ? Number(p.kg)
-                                        : sumItemWeightsKg(p.pesoKgPorItem);
+                                      const pesoTotal = getDisplayedTotalWeightKg(p.kg, p.pesoKgPorItem);
                                       return (
                                         <tr key={p.id} className="align-top text-slate-800 hover:bg-slate-50/70">
                                           <td className="px-3 py-3 min-w-[150px]">
