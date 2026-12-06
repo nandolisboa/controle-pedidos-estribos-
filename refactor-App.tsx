@@ -1227,7 +1227,7 @@ export default function App() {
       <SimpleConfirmDialog
         open={Boolean(pendingDeleteMLivreDay)}
         title="Apagar pedidos prontos do dia"
-        message={`Deseja apagar todos os ${countMLivreReadyOrdersForDay(allPedidos, pendingDeleteMLivreDay)} pedidos prontos de ${pendingDeleteMLivreDay ? pendingDeleteMLivreDay.split('-').reverse().join('/') : ''}? Esta ação não pode ser desfeita.`}
+        message={`Deseja apagar todos os ${countMLivreReadyOrdersForDay(allPedidos, pendingDeleteMLivreDay || '')} pedidos prontos de ${pendingDeleteMLivreDay ? pendingDeleteMLivreDay.split('-').reverse().join('/') : ''}? Esta ação não pode ser desfeita.`}
         confirmLabel="Apagar pedidos do dia"
         confirmVariant="danger"
         busy={deletingOrder}
