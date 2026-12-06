@@ -39,10 +39,10 @@ export interface PdfPreviewData {
 
 /** Creates the same preview payload used by App, or null for an empty print list. */
 export function buildPdfPreviewData(
-  pedidos: readonly Pedido[],
+  pedidos: Pedido[],
   titulo: string,
   emittedAt: number,
 ): PdfPreviewData | null {
   if (!pedidos.length) return null;
-  return { pedidos: [...pedidos], titulo, emittedAt };
+  return { pedidos, titulo, emittedAt };
 }

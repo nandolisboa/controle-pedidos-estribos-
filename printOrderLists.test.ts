@@ -63,13 +63,10 @@ describe('PDF order-list derivation', () => {
   test('builds the preview payload or returns null for an empty print list', () => {
     const row = pedido('one');
     expect(buildPdfPreviewData([], 'Title', 123)).toBeNull();
-    expect(buildPdfPreviewData([row], 'Pedido de Produção', 456)).toEqual({
-      pedidos: [row], titulo: 'Pedido de Produção', emittedAt: 456,
-    });
     const list = [row];
-    const snapshot = [...list];
-    buildPdfPreviewData(list, 'Title', 789);
-    expect(list).toEqual(snapshot);
+    const preview = buildPdfPreviewData(list, 'Pedido de Produção', 456);
+    expect(preview).toEqual({ pedidos: list, titulo: 'Pedido de Produção', emittedAt: 456 });
+    expect(preview?.pedidos).toBe(list);
   });
 
   test('preserves the former App filtering and pending-before-ready ordering', () => {
