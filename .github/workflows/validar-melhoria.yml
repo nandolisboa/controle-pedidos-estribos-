@@ -1,7 +1,7 @@
 name: Validar organização sem publicar
 on:
   push:
-    branches: [melhoria-organizacao-segura]
+    branches: [dividir-formulario-seguro]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
         run: python3 -m unittest -v test_visual_fabrica_azul.py
       - name: Conferir pacote e preparar fonte
         run: |
-          echo '6cca5a1543af4b4be90f797bf8ac9348eaa74e747c6de3973ddbf3bcf3ebfb13  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
           python3 visual_fabrica_azul.py app
@@ -29,6 +29,14 @@ jobs:
           cp regras_pedidos.test.ts app/
           (cd app && bun test regras_pedidos.test.ts)
           rm app/regras_pedidos.test.ts
+      - name: Comparar renderização com formulário anterior
+        run: |
+          git fetch --depth=1 origin c4a02fa485c433fcacb0b00b78c216cb6ed0a76f
+          git show c4a02fa485c433fcacb0b00b78c216cb6ed0a76f:controle-pedidos-fabrica-ordem-v1.zip > /tmp/formulario-anterior.zip
+          unzip -p /tmp/formulario-anterior.zip src/components/OrderForm.tsx > app/src/components/OrderFormOriginal.tsx
+          cp formulario_equivalencia.test.tsx app/
+          (cd app && bun test formulario_equivalencia.test.tsx)
+          rm app/src/components/OrderFormOriginal.tsx app/formulario_equivalencia.test.tsx
       - name: Verificar tipos
         working-directory: app
         run: bun run lint

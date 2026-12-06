@@ -20,7 +20,7 @@ jobs:
           bun-version: latest
       - name: Conferir fonte e ordem da fila
         run: |
-          echo '6cca5a1543af4b4be90f797bf8ac9348eaa74e747c6de3973ddbf3bcf3ebfb13  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
           python3 visual_fabrica_azul.py app
