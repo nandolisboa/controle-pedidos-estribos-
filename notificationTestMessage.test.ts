@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { getNotificationTestMessage } from './notificationTestMessage';
+import { getNotificationTestMessage } from './src/notificationTestMessage';
 
 describe('getNotificationTestMessage', () => {
   const previousInline = (permission: NotificationPermission | 'unsupported') => permission === 'granted'
