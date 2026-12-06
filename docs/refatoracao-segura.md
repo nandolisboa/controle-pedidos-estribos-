@@ -49,4 +49,4 @@ A auditoria de imports não encontrou uso direto no código-fonte para alguns pa
 4. Não há PR nem merge autorizado. Nenhum deploy ou alteração oficial deve ser inferido a partir deste trabalho.
 5. Qualquer revisão futura de dependências requer verificar configurações, plugins, tooling, importações transitivas e artefatos de publicação antes de considerar remoções.
 
-Esta documentação registra progresso parcial, não certificação de comportamento total nem autorização de publicação.
+Esta documentação registra progresso parcial, não certificação de comportamento total nem autorização de publicação. A atualização seguinte extrai `roleStartTab.ts` para manter a seleção inicial das abas por papel idêntica ao ternário anterior; `roleStartTab.test.ts` a compara com esse ternário para os quatro papéis com fixtures sintéticas. O overlay `refactor-App.tsx` integra o helper e o workflow o copia, executa o teste e remove o arquivo de teste antes do lint/build, sempre apenas na cópia temporária.
