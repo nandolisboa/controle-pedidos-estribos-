@@ -33,7 +33,7 @@ import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
-import { canConfirmOrderReady } from './orderReadiness';
+import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds } from './mlivreReadyDeletion';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -436,15 +436,7 @@ export default function App() {
 
   const handleDeleteMLivreDayConfirm = async () => {
     if (!pendingDeleteMLivreDay) return;
-    const ids = allPedidos
-      .filter(
-        (p) =>
-          p.mLivre &&
-          p.pronto &&
-          !p.entregue &&
-          dataPedidoPronto(p) === pendingDeleteMLivreDay
-      )
-      .map((p) => p.id);
+    const ids = deriveMLivreReadyDeletionIds(allPedidos, pendingDeleteMLivreDay);
     if (!ids.length) {
       setPendingDeleteMLivreDay(null);
       return;
