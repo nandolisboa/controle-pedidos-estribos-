@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -763,7 +763,7 @@ export default function App() {
           )}
 
           {/* Role: Lançamento */}
-          {(role === 'lancamento' || role === 'conferencia') && (activeTab === 'pedidos' || activeTab === 'mlivre') && (
+          {shouldRenderOrderForm(role, activeTab) && (
             <>
               {role === 'lancamento' && <OrderForm
                 mLivre={activeTab === 'mlivre'}
