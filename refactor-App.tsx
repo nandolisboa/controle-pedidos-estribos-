@@ -34,7 +34,7 @@ import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import 
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
-import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -255,13 +255,7 @@ export default function App() {
 
   useEffect(() => {
     if (role !== 'lancamento') return;
-    if (
-      entreguesOpen ||
-      filtroStatus === 'entregue' ||
-      deferredBusca.trim().length > 0 ||
-      deferredMLivreBusca.trim().length > 0 ||
-      filtroMLivreData !== ''
-    ) {
+    if (shouldLoadDeliveredOrders(role, entreguesOpen, filtroStatus, deferredBusca, deferredMLivreBusca, filtroMLivreData)) {
       loadDeliveredIfNeeded();
     }
   }, [
