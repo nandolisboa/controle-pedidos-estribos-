@@ -16,7 +16,7 @@ import {
   updatePedidoStatus,
 } from './firebase';
 import type { Pedido, PedidoWritePayload, StatusFiltro, TabKey, ToastNotice, UserRole } from './types';
-import { agruparProntosPorDia, compararItensMLivre, dataPedidoPronto, embalagemDoItem, filtrarPedidos, fmtDataHora, infoTelaDoItem, ordenarPedidos, textoQtdOutro } from './utils';
+import { agruparProntosPorDia, compararItensMLivre, dataPedidoPronto, embalagemDoItem, fmtDataHora, infoTelaDoItem, ordenarPedidos, textoQtdOutro } from './utils';
 import { LoginScreen } from './components/LoginScreen';
 import { ApprovalWorkspace } from './components/ApprovalWorkspace';
 import { OrderForm, type DraftOrderPayload } from './components/OrderForm';
@@ -30,7 +30,7 @@ import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';
 import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
 import { deriveMLivreOrderLists } from './mlivreLists';
-import { deriveOrderSectionVisibility } from './orderSectionVisibility';
+import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -298,20 +298,7 @@ export default function App() {
 
   const sortedAll = useMemo(() => ordenarPedidos(allPedidos), [allPedidos]);
 
-  const { ativosNormais, prontosNormais, entreguesNormais } = useMemo(() => {
-    const normais = filtrarPedidos(
-      sortedAll.filter((p) => !p.mLivre),
-      deferredBusca,
-      filtroStatus
-    );
-    return {
-      ativosNormais: normais.filter((p) => !p.entregue && !p.pronto),
-      prontosNormais: normais.filter((p) => !p.entregue && p.pronto),
-      entreguesNormais: normais
-        .filter((p) => p.entregue)
-        .sort((a, b) => (b.entregueEm || b.criadoEm || 0) - (a.entregueEm || a.criadoEm || 0)),
-    };
-  }, [sortedAll, deferredBusca, filtroStatus]);
+  const { ativosNormais, prontosNormais, entreguesNormais } = useMemo(() => deriveNormalOrderLists(sortedAll, deferredBusca, filtroStatus), [sortedAll, deferredBusca, filtroStatus]);
 
   const { ativosMLivre, prontosMLivre } = useMemo(
     () => deriveMLivreOrderLists(sortedAll, deferredMLivreBusca, filtroMLivreData),
