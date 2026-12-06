@@ -33,7 +33,7 @@ import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
-import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds } from './mlivreReadyDeletion';
+import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
 import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal';
 
 export default function App() {
@@ -1227,7 +1227,7 @@ export default function App() {
       <SimpleConfirmDialog
         open={Boolean(pendingDeleteMLivreDay)}
         title="Apagar pedidos prontos do dia"
-        message={`Deseja apagar todos os ${allPedidos.filter((p) => p.mLivre && p.pronto && !p.entregue && dataPedidoPronto(p) === pendingDeleteMLivreDay).length} pedidos prontos de ${pendingDeleteMLivreDay ? pendingDeleteMLivreDay.split('-').reverse().join('/') : ''}? Esta ação não pode ser desfeita.`}
+        message={`Deseja apagar todos os ${countMLivreReadyOrdersForDay(allPedidos, pendingDeleteMLivreDay)} pedidos prontos de ${pendingDeleteMLivreDay ? pendingDeleteMLivreDay.split('-').reverse().join('/') : ''}? Esta ação não pode ser desfeita.`}
         confirmLabel="Apagar pedidos do dia"
         confirmVariant="danger"
         busy={deletingOrder}
