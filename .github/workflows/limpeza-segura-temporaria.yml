@@ -1,0 +1,62 @@
+name: Limpeza segura do Controle de Pedidos
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/limpeza-segura-temporaria.yml']
+permissions:
+  contents: write
+jobs:
+  verificar-e-limpar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Confirmar versao oficial e preparar codigo exato
+        run: |
+          test "$(git rev-parse HEAD^)" = 0096fe743af2e9fe060ea1df5dd428d32565d025
+          echo '0128ef9a6e4946b830716199ce690ac0c439ada066a4058521b3a27219d53121  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          echo 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnA9UGF0aCgnc3JjL0FwcC50c3gnKTtzPXAucmVhZF90ZXh0KCkKYT0iIiJhY3RpdmVUYWIgPT09ICdmYWJyaWNhLW1saXZyZScKICAgICAgICAgICAgICAgICAgICAgICAgPyAnYmcteWVsbG93LTEwMCB0ZXh0LXllbGxvdy05MDAgc2hhZG93LXhzJyIiIgpiPSIiImFjdGl2ZVRhYiA9PT0gJ2ZhYnJpY2EtbWxpdnJlJwogICAgICAgICAgICAgICAgICAgICAgICA/ICdiZy1zbGF0ZS0xMDAgdGV4dC1bIzJkNWI5YV0gcmluZy0xIHJpbmctaW5zZXQgcmluZy1bIzJkNWI5YV0gc2hhZG93LXhzJyIiIgphc3NlcnQgcy5jb3VudChhKT09MTtzPXMucmVwbGFjZShhLGIpO3Aud3JpdGVfdGV4dChzKQpwPVBhdGgoJ3NyYy9jb21wb25lbnRzL0ZhY3RvcnlWaWV3LnRzeCcpO3M9cC5yZWFkX3RleHQoKQphPSI/ICdib3JkZXIteWVsbG93LTMwMCBiZy15ZWxsb3ctMTAwLzQ1JyI7Yj0iPyAnYm9yZGVyLVsjMmQ1YjlhXSBiZy1zbGF0ZS01MCciO2Fzc2VydCBzLmNvdW50KGEpPT0xO3M9cy5yZXBsYWNlKGEsYikKYT0idGV4dC15ZWxsb3ctOTUwIGJvcmRlci1sLTQgYm9yZGVyLXllbGxvdy00MDAgcGwtMiI7Yj0idGV4dC1bIzJkNWI5YV0gYm9yZGVyLWwtNCBib3JkZXItWyMyZDViOWFdIHBsLTIiO2Fzc2VydCBzLmNvdW50KGEpPT0yO3M9cy5yZXBsYWNlKGEsYikKcC53cml0ZV90ZXh0KHMpCnByaW50KCdBYmEgYXRpdmEsIHTDrXR1bG9zIGUgY2FydMO1ZXMgZGUgRsOhYnJpY2EgTS5MaXZyZSBhanVzdGFkb3MgZW0gYXp1bDsgYWxlcnRhIGRlIHBlbmRlbnRlcyBwcmVzZXJ2YWRvLicpCg==' | base64 -d > /tmp/patch-fabrica-azul.py
+          (cd app && python3 /tmp/patch-fabrica-azul.py)
+          cp approval-firestore.rules app/approval-firestore.rules
+          cp approval-security.test.mjs app/approval-security.test.mjs
+      - name: Compilar fonte oficial sem publicar
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          bun run lint
+          bun run build --base /controle-pedidos-estribos-/
+      - name: Testar seguranca em emulador isolado
+        working-directory: app
+        run: |
+          npm install --no-save --no-package-lock --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
+          printf '{"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          npx firebase-tools emulators:exec --project demo-approval-flow --only firestore "node --test approval-security.test.mjs"
+      - name: Remover somente versoes e processos antigos
+        run: |
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          keep_zip = 'controle-pedidos-fabrica-ordem-v1.zip'
+          keep_workflows = {'publicar-visual-fabrica-mlivre-azul.yml', 'test-approval.yml'}
+          zips = sorted(p for p in Path('.').glob('*.zip') if p.name != keep_zip)
+          workflows = sorted(p for p in Path('.github/workflows').glob('*.yml') if p.name not in keep_workflows)
+          assert len(zips) == 25, len(zips)
+          assert len(workflows) == 35, len(workflows)
+          subprocess.run(['git', 'rm', '--'] + [str(p) for p in zips + workflows], check=True)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Remover versoes e publicadores antigos preservando oficial'
+          git push origin HEAD:main
