@@ -27,7 +27,7 @@ A auditoria de imports não encontrou uso direto no código-fonte para alguns pa
 ## Segurança e validação
 
 - A cópia do ZIP é verificada antes do build; a transformação visual ocorre somente em `app/`, dentro do job.
-- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts`, `mlivreLists.ts`, `orderSectionVisibility.ts`, `mlivreFactoryAlerts.ts`, `normalOrderLists.ts`, `availableClients.ts`, `printOrderLists.ts`, `mergeDeliveredOrders.ts` e `orderReadiness.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
+- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts`, `mlivreLists.ts`, `orderSectionVisibility.ts`, `mlivreFactoryAlerts.ts`, `normalOrderLists.ts`, `availableClients.ts`, `printOrderLists.ts`, `mergeDeliveredOrders.ts`, `orderReadiness.ts` e `mlivreReadyDeletion.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
 - Os testes de caracterização existentes e os novos testes puros usam dados inventados; nenhuma conta ou credencial de produção é usada.
 - A verificação de autorização roda somente no Firestore Emulator com o ID demo `demo-order-flow`.
 - O job de validação usa somente permissão `contents: read`; não tem artefatos Pages, `deploy-pages`, credenciais ou gravação em serviços reais.
@@ -35,7 +35,7 @@ A auditoria de imports não encontrou uso direto no código-fonte para alguns pa
 
 ## Ainda não concluído
 
-1. A refatoração integral de `App.tsx` não foi feita; `refactor-App.tsx` tem permanece com mais de 1.200 linhas e coordena autenticação, estado, listeners, fluxos e outras derivações. Restam responsabilidades a mapear e extrair com testes de caracterização.
+1. A refatoração integral de `App.tsx` não foi feita; `refactor-App.tsx` permanece com mais de 1.200 linhas e coordena autenticação, estado, listeners, fluxos e outras derivações. Restam responsabilidades a mapear e extrair com testes de caracterização.
 2. Esta é uma sequência incremental, não uma revisão técnica completa. O resultado de CI precisa ser conferido no commit mais recente desta branch; execuções anteriores não substituem essa verificação.
 3. Não foi realizada validação manual autenticada dos fluxos, nem testes em produção; isso continua fora do escopo autorizado desta branch.
 4. Não há PR nem merge autorizado. Nenhum deploy ou alteração oficial deve ser inferido a partir deste trabalho.
