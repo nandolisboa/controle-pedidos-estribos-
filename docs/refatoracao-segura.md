@@ -35,7 +35,7 @@ A auditoria de imports não encontrou uso direto no código-fonte para alguns pa
 ## Segurança e validação
 
 - A cópia do ZIP é verificada antes do build; a transformação visual ocorre somente em `app/`, dentro do job.
-- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts`, `mlivreLists.ts`, `orderSectionVisibility.ts`, `mlivreFactoryAlerts.ts`, `normalOrderLists.ts`, `availableClients.ts`, `printOrderLists.ts`, `mergeDeliveredOrders.ts`, `orderReadiness.ts`, `mlivreReadyDeletion.ts`, `deliveredOrderCache.ts`, `cachedClientPolicy.ts`, `itemWeightTotal.ts` e `shouldLoadDeliveredOrders.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
+- Os overlays `refactor-App.tsx`, `orderPayload.ts`, `orderProgress.ts`, `mlivreLists.ts`, `orderSectionVisibility.ts`, `mlivreFactoryAlerts.ts`, `normalOrderLists.ts`, `availableClients.ts`, `printOrderLists.ts`, `mergeDeliveredOrders.ts`, `orderReadiness.ts`, `mlivreReadyDeletion.ts`, `deliveredOrderCache.ts`, `cachedClientPolicy.ts`, `itemWeightTotal.ts` e `shouldLoadDeliveredOrders.ts` e `factoryItemWeightKey.ts` são aplicados apenas à cópia temporária; não estão incorporados ao ZIP oficial.
 - Os testes de caracterização existentes e os novos testes puros usam dados inventados; nenhuma conta ou credencial de produção é usada.
 - A verificação de autorização roda somente no Firestore Emulator com o ID demo `demo-order-flow`.
 - O job de validação usa somente permissão `contents: read`; não tem artefatos Pages, `deploy-pages`, credenciais ou gravação em serviços reais.
@@ -43,7 +43,7 @@ A auditoria de imports não encontrou uso direto no código-fonte para alguns pa
 
 ## Ainda não concluído
 
-1. A refatoração integral de `App.tsx` permanece pendente; as etapas recentes extraíram a política de inclusão e atualização ordenada do cache de clientes, a soma pura dos pesos por item exibida em M.Livre e a seleção/contagem de pedidos elegíveis apresentada na confirmação de exclusão por dia, além da elegibilidade do carregamento sob demanda do histórico entregue. `refactor-App.tsx` permanece com mais de 1.200 linhas e coordena autenticação, estado, listeners, fluxos e outras derivações. Restam responsabilidades a mapear e extrair com testes de caracterização.
+1. A refatoração integral de `App.tsx` permanece pendente; as etapas recentes extraíram a política de inclusão e atualização ordenada do cache de clientes, a soma pura dos pesos por item exibida em M.Livre e a seleção/contagem de pedidos elegíveis apresentada na confirmação de exclusão por dia, além da elegibilidade do carregamento sob demanda do histórico entregue e a regra pura da chave de peso por modalidade da fábrica. `refactor-App.tsx` permanece com mais de 1.200 linhas e coordena autenticação, estado, listeners, fluxos e outras derivações. Restam responsabilidades a mapear e extrair com testes de caracterização.
 2. Esta é uma sequência incremental, não uma revisão técnica completa. O resultado de CI precisa ser conferido no commit mais recente desta branch; execuções anteriores não substituem essa verificação.
 3. Não foi realizada validação manual autenticada dos fluxos, nem testes em produção; isso continua fora do escopo autorizado desta branch. Uma validação manual deve usar fixture/conta de teste isolada ou receber aprovação separada, sem ler ou gravar dados reais.
 4. Não há PR nem merge autorizado. Nenhum deploy ou alteração oficial deve ser inferido a partir deste trabalho.
