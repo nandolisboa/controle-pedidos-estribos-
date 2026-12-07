@@ -1,0 +1,106 @@
+name: Candidata limpa — validar sem publicar
+
+on:
+  push:
+    branches:
+      - candidata/refatoracao-limpa
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: candidate-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-build:
+    name: Testes, tipos e build (sem deploy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Testar transformador visual sem tocar na fonte
+        run: python3 -m unittest -v test_visual_fabrica_azul.py
+      - name: Conferir integridade e preparar a fonte
+        run: |
+          echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          # Overlay candidate is only compiled/tested in this no-deploy workflow.
+          cp refactor-App.tsx app/src/App.tsx && cp factoryItemUpdate.ts app/src/factoryItemUpdate.ts
+          cp orderPayload.ts app/src/orderPayload.ts
+          cp orderProgress.ts app/src/orderProgress.ts
+          cp mlivreLists.ts app/src/mlivreLists.ts
+          cp orderSectionVisibility.ts app/src/orderSectionVisibility.ts && cp mlivreFactoryAlerts.ts app/src/mlivreFactoryAlerts.ts && cp normalOrderLists.ts app/src/normalOrderLists.ts && cp availableClients.ts app/src/availableClients.ts && cp printOrderLists.ts app/src/printOrderLists.ts && cp mergeDeliveredOrders.ts app/src/mergeDeliveredOrders.ts && cp orderReadiness.ts app/src/orderReadiness.ts && cp mlivreReadyDeletion.ts app/src/mlivreReadyDeletion.ts && cp deliveredOrderCache.ts app/src/deliveredOrderCache.ts && cp cachedClientPolicy.ts app/src/cachedClientPolicy.ts && cp itemWeightTotal.ts app/src/itemWeightTotal.ts && cp shouldLoadDeliveredOrders.ts app/src/shouldLoadDeliveredOrders.ts && cp factoryItemWeightKey.ts app/src/factoryItemWeightKey.ts && cp deliveredOrderFromWrite.ts app/src/deliveredOrderFromWrite.ts && cp hasProductionItems.ts app/src/hasProductionItems.ts && cp shouldShowBrowserNotification.ts app/src/shouldShowBrowserNotification.ts && cp appendToastNotice.ts app/src/appendToastNotice.ts && cp roleStartTab.ts app/src/roleStartTab.ts && cp shouldRenderOrderForm.ts app/src/shouldRenderOrderForm.ts && cp orderEditorTab.ts app/src/orderEditorTab.ts && cp orderEditorSelection.ts app/src/orderEditorSelection.ts && cp indexedItemOrder.ts app/src/indexedItemOrder.ts && cp factoryItemWeightMap.ts app/src/factoryItemWeightMap.ts && cp removeToastNotice.ts app/src/removeToastNotice.ts && cp orderLookup.ts app/src/orderLookup.ts && cp formatMLivreConfirmationDay.ts app/src/formatMLivreConfirmationDay.ts && cp notificationTestMessage.ts app/src/notificationTestMessage.ts && cp displayedOrderWeightKg.ts app/src/displayedOrderWeightKg.ts && cp noticePreferences.ts app/src/noticePreferences.ts && cp onlineStatusSubscription.ts app/src/onlineStatusSubscription.ts && cp orderListenerSubscription.ts app/src/orderListenerSubscription.ts && cp readyTimeLabel.ts app/src/readyTimeLabel.ts && cp readyOrderStatusLabel.ts app/src/readyOrderStatusLabel.ts && cp notificationPermissionLabel.ts app/src/notificationPermissionLabel.ts && cp mlivreOrderHeading.ts app/src/mlivreOrderHeading.ts && cp mlivreItemWeightLabel.ts app/src/mlivreItemWeightLabel.ts && cp mlivreReadyItemMaterialLabel.ts app/src/mlivreReadyItemMaterialLabel.ts && cp mlivreReadyItemPackageLabel.ts app/src/mlivreReadyItemPackageLabel.ts && cp mlivreReadyItemQuantityLabel.ts app/src/mlivreReadyItemQuantityLabel.ts && cp mlivreReadyTotalWeightLabel.ts app/src/mlivreReadyTotalWeightLabel.ts && cp factoryPrintTitle.ts app/src/factoryPrintTitle.ts && cp mlivreReadyOrderCustomerLabel.ts app/src/mlivreReadyOrderCustomerLabel.ts && cp mlivreReadyTimestampWarning.ts app/src/mlivreReadyTimestampWarning.ts
+          python3 visual_fabrica_azul.py app
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          source = Path('app/src/components/FactoryView.tsx').read_text()
+          start = source.index('return (' + chr(10) + '    <div className="space-y-5">')
+          ui = source[start:]
+          labels = ['            Produzindo' + chr(10), '            Esperando' + chr(10), '            Prontos' + chr(10)]
+          positions = [ui.index(label) for label in labels]
+          assert positions == sorted(positions), positions
+          assert 'produzindo.map' in ui and 'esperados.map' in ui and 'prontosPorDia.map' in ui
+          assert 'const pedidosEmProducao = [...produzindo, ...esperados];' in source
+          PYCODE
+          cp regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts orderProgress.test.ts mlivreLists.test.ts orderSectionVisibility.test.ts mlivreFactoryAlerts.test.ts normalOrderLists.test.ts availableClients.test.ts printOrderLists.test.ts mergeDeliveredOrders.test.ts orderReadiness.test.ts mlivreReadyDeletion.test.ts deliveredOrderCache.test.ts cachedClientPolicy.test.ts itemWeightTotal.test.ts shouldLoadDeliveredOrders.test.ts factoryItemWeightKey.test.ts deliveredOrderFromWrite.test.ts hasProductionItems.test.ts shouldShowBrowserNotification.test.ts appendToastNotice.test.ts roleStartTab.test.ts shouldRenderOrderForm.test.ts orderEditorTab.test.ts orderEditorSelection.test.ts indexedItemOrder.test.ts factoryItemWeightMap.test.ts removeToastNotice.test.ts orderLookup.test.ts formatMLivreConfirmationDay.test.ts notificationTestMessage.test.ts noticePreferences.test.ts onlineStatusSubscription.test.ts orderListenerSubscription.test.ts readyTimeLabel.test.ts displayedOrderWeightKg.test.ts factoryItemUpdate.test.ts readyOrderStatusLabel.test.ts notificationPermissionLabel.test.ts mlivreOrderHeading.test.ts mlivreItemWeightLabel.test.ts mlivreReadyItemMaterialLabel.test.ts mlivreReadyItemPackageLabel.test.ts mlivreReadyItemQuantityLabel.test.ts mlivreReadyTotalWeightLabel.test.ts factoryPrintTitle.test.ts mlivreReadyOrderCustomerLabel.test.ts mlivreReadyTimestampWarning.test.ts app/
+      - name: Instalação limpa e congelada
+        working-directory: app
+        run: bun install --frozen-lockfile
+      - name: Instalar dependências de teste sem salvar no manifesto
+        working-directory: app
+        run: bun add --no-save @testing-library/react@16.3.2 @testing-library/dom@10.4.1 happy-dom@20.8.4
+      - name: Testes de regras puras e fluxos com dados fictícios
+        working-directory: app
+        run: bun test regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts orderProgress.test.ts mlivreLists.test.ts orderSectionVisibility.test.ts mlivreFactoryAlerts.test.ts normalOrderLists.test.ts availableClients.test.ts printOrderLists.test.ts mergeDeliveredOrders.test.ts orderReadiness.test.ts mlivreReadyDeletion.test.ts deliveredOrderCache.test.ts cachedClientPolicy.test.ts itemWeightTotal.test.ts shouldLoadDeliveredOrders.test.ts factoryItemWeightKey.test.ts deliveredOrderFromWrite.test.ts hasProductionItems.test.ts shouldShowBrowserNotification.test.ts appendToastNotice.test.ts roleStartTab.test.ts shouldRenderOrderForm.test.ts orderEditorTab.test.ts orderEditorSelection.test.ts indexedItemOrder.test.ts factoryItemWeightMap.test.ts removeToastNotice.test.ts orderLookup.test.ts formatMLivreConfirmationDay.test.ts notificationTestMessage.test.ts noticePreferences.test.ts ../onlineStatusSubscription.test.ts orderListenerSubscription.test.ts readyTimeLabel.test.ts readyOrderStatusLabel.test.ts notificationPermissionLabel.test.ts mlivreOrderHeading.test.ts mlivreItemWeightLabel.test.ts
+      - name: Caracterizar descrição do material em item pronto M.Livre
+        working-directory: app
+        run: bun test mlivreReadyItemMaterialLabel.test.ts mlivreReadyItemPackageLabel.test.ts mlivreReadyItemQuantityLabel.test.ts mlivreReadyTotalWeightLabel.test.ts mlivreReadyOrderCustomerLabel.test.ts
+      - name: Caracterizar título do PDF da fábrica
+        working-directory: app
+        run: bun test factoryPrintTitle.test.ts
+      - name: Caracterizar fallback do peso total exibido
+        working-directory: app
+        run: bun test displayedOrderWeightKg.test.ts factoryItemUpdate.test.ts readyOrderStatusLabel.test.ts
+      - name: Caracterizar aviso de pedido M.Livre sem data de conclusão
+        working-directory: app
+        run: bun test ./mlivreReadyTimestampWarning.test.ts
+      - name: Verificar tipos e build de produção sem publicar
+        working-directory: app
+        run: |
+          rm regras_pedidos.test.ts formulario_fluxos.test.tsx orderPayload.test.ts orderProgress.test.ts mlivreLists.test.ts orderSectionVisibility.test.ts mlivreFactoryAlerts.test.ts normalOrderLists.test.ts availableClients.test.ts printOrderLists.test.ts mergeDeliveredOrders.test.ts orderReadiness.test.ts mlivreReadyDeletion.test.ts deliveredOrderCache.test.ts cachedClientPolicy.test.ts itemWeightTotal.test.ts shouldLoadDeliveredOrders.test.ts factoryItemWeightKey.test.ts deliveredOrderFromWrite.test.ts hasProductionItems.test.ts shouldShowBrowserNotification.test.ts appendToastNotice.test.ts roleStartTab.test.ts shouldRenderOrderForm.test.ts orderEditorTab.test.ts orderEditorSelection.test.ts indexedItemOrder.test.ts factoryItemWeightMap.test.ts removeToastNotice.test.ts orderLookup.test.ts formatMLivreConfirmationDay.test.ts notificationTestMessage.test.ts noticePreferences.test.ts onlineStatusSubscription.test.ts orderListenerSubscription.test.ts readyTimeLabel.test.ts displayedOrderWeightKg.test.ts factoryItemUpdate.test.ts readyOrderStatusLabel.test.ts notificationPermissionLabel.test.ts mlivreOrderHeading.test.ts mlivreItemWeightLabel.test.ts mlivreReadyItemMaterialLabel.test.ts mlivreReadyItemPackageLabel.test.ts mlivreReadyItemQuantityLabel.test.ts mlivreReadyTotalWeightLabel.test.ts factoryPrintTitle.test.ts mlivreReadyOrderCustomerLabel.test.ts mlivreReadyTimestampWarning.test.ts
+          bun run lint
+          bun run build --base /controle-pedidos-estribos-/
+
+  firestore-emulator:
+    name: Regras no emulador demo (sem Firebase real)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Preparar fonte e testes isolados
+        run: |
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          cp approval-firestore.rules app/approval-firestore.rules
+          cp approval-security.test.mjs app/approval-security.test.mjs
+      - name: Instalar dependências da aplicação e do emulador
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --no-package-lock --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
+      - name: Executar testes de autorização no projeto demo
+        working-directory: app
+        run: |
+          printf '{"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          npx firebase-tools emulators:exec --project demo-order-flow --only firestore "node --test approval-security.test.mjs"
