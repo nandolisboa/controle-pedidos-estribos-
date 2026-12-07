@@ -1,28 +1,54 @@
-name: Publicar visual azul Fábrica M.Livre
+name: Publicar Controle de Pedidos refatorado e validado
+
 on:
   push:
-    branches: [main]
-    paths: ['.github/workflows/publicar-visual-fabrica-mlivre-azul.yml']
+    branches: [main, integracao/refatoracao-validada]
+    paths:
+      - '.github/workflows/publicar-visual-fabrica-mlivre-azul.yml'
+      - 'controle-pedidos-fabrica-ordem-candidato.zip'
+      - 'CANDIDATA-PACOTE.sha256'
+      - 'prepare-functional-demo.py'
+      - 'functional-demo.mjs'
+      - 'run-functional-demo.sh'
+      - 'visual_fabrica_azul.py'
+      - 'approval-firestore.rules'
+      - 'approval-security.test.mjs'
+  workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: false
+
 jobs:
   build:
+    name: Hash, visual azul, ordem, tipos e build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
-      - name: Conferir fonte e ordem da fila
+          bun-version: '1.4.5'
+      - name: Testar transformador visual
+        run: python3 -m unittest -v test_visual_fabrica_azul.py
+      - name: Conferir ZIPs e arquivos de publicação
         run: |
+          echo '33c50bd2fa44f4f3b24456e7ff97b2f433fa25b4152cb1c47da7f3425db4d091  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
-          mkdir app
-          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
+          echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
+      - name: Extrair exatamente o candidato e verificar arquivos sensíveis
+        run: |
+          mkdir app baseline
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d baseline
+          cmp app/src/firebase.ts baseline/src/firebase.ts
+          cmp app/src/types.ts baseline/src/types.ts
           python3 visual_fabrica_azul.py app
           python3 - <<'PY'
           from pathlib import Path
@@ -30,25 +56,28 @@ jobs:
           start = source.index('return (' + chr(10) + '    <div className="space-y-5">')
           ui = source[start:]
           labels = ['            Produzindo' + chr(10), '            Esperando' + chr(10), '            Prontos' + chr(10)]
-          positions = [ui.index(label) for label in labels]
-          assert positions == sorted(positions), positions
+          assert [ui.index(x) for x in labels] == sorted(ui.index(x) for x in labels)
           assert 'produzindo.map' in ui and 'esperados.map' in ui and 'prontosPorDia.map' in ui
           assert 'const pedidosEmProducao = [...produzindo, ...esperados];' in source
           PY
-      - name: Instalar dependencias
+      - name: Instalar dependências congeladas
         working-directory: app
         run: bun install --frozen-lockfile
       - name: Verificar tipos
         working-directory: app
         run: bun run lint
-      - name: Compilar aplicacao
+      - name: Compilar como no publicador oficial
         working-directory: app
         run: bun run build --base /controle-pedidos-estribos-/
-      - uses: actions/upload-pages-artifact@v3
+      - name: Preparar artefato para GitHub Pages
+        uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
+
   security-tests:
+    name: Regras Firestore no emulador isolado
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -57,25 +86,62 @@ jobs:
           java-version: '21'
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
-      - name: Extract source and isolated rules tests
+          bun-version: '1.4.5'
+      - name: Conferir hashes e preparar ambiente
         run: |
+          echo '33c50bd2fa44f4f3b24456e7ff97b2f433fa25b4152cb1c47da7f3425db4d091  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'b5901ca1259fcd32216f2eb3b5d2368dc0fa1da057058f6a9f578ce952df4b17  approval-firestore.rules' | sha256sum -c
+          echo 'b71d94ffe4d1e64799ed3b827902700403f017924425a61c8dad442e2000cf4e  approval-security.test.mjs' | sha256sum -c
           mkdir app
-          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
-          cp approval-firestore.rules app/approval-firestore.rules
-          cp approval-security.test.mjs app/approval-security.test.mjs
-      - name: Install test dependencies
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
+          cp approval-firestore.rules approval-security.test.mjs app/
+      - name: Instalar dependências de teste
         working-directory: app
         run: |
           bun install --frozen-lockfile
           npm install --no-save --no-package-lock --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
-      - name: Test authorization in isolated Firestore emulator
+      - name: Testar permissões no projeto demo
         working-directory: app
         run: |
-          printf '{"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
-          npx firebase-tools emulators:exec --project demo-approval-flow --only firestore "node --test approval-security.test.mjs"
+          printf '{"firestore":{"rules":"approval-firestore.rules"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          npx firebase-tools emulators:exec --project demo-approval-flow --only firestore 'node --test approval-security.test.mjs'
+
+  functional-demo:
+    name: Fluxos autenticados em Auth e Firestore demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Conferir hash e preparar pacote temporário
+        run: |
+          echo '33c50bd2fa44f4f3b24456e7ff97b2f433fa25b4152cb1c47da7f3425db4d091  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          sha256sum -c CANDIDATA-PACOTE.sha256
+          echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
+          python3 visual_fabrica_azul.py app
+          cp approval-firestore.rules app/approval-firestore.rules
+          python3 prepare-functional-demo.py
+      - name: Instalar dependências e Chromium
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --no-package-lock --legacy-peer-deps firebase-tools firebase-admin playwright
+          npx playwright install --with-deps chromium
+      - name: Executar cenários autenticados só nos emuladores
+        working-directory: app
+        run: npx firebase-tools emulators:exec --project demo-order-flow --config firebase.json --only auth,firestore 'bash ../run-functional-demo.sh'
+
   deploy:
-    needs: [build, security-tests]
+    if: github.ref == 'refs/heads/main'
+    needs: [build, security-tests, functional-demo]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
