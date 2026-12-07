@@ -25,7 +25,7 @@ import { FactoryView } from './components/FactoryView';
 import { ConfirmLaunchDialog, SimpleConfirmDialog } from './components/Dialogs';
 import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 
-import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos'; import { updateNoticePreferences } from './noticePreferences'; import { subscribeToOnlineStatus } from './onlineStatusSubscription';
+import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos'; import { updateNoticePreferences } from './noticePreferences'; import { subscribeToOnlineStatus } from './onlineStatusSubscription'; import { subscribeToOrderUpdates } from './orderListenerSubscription';
 import { buildFactoryItemUpdate } from './factoryItemUpdate';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';import { hasProductionItems } from './hasProductionItems';
@@ -183,30 +183,17 @@ export default function App() {
   }, []);
 
   // Firestore listener
-  useEffect(() => {
-    if (!role || role === 'patrao') return;
-    const unsub = listenPedidos(
-      role,
-      (lista, eventos, isFirstLoad) => {
-        setPedidos(lista);
-        if (isFirstLoad) return;
-        if (role === 'fabrica') {
-          if (avisosRef.current.novos) eventos.novos.forEach((p) =>
-            pushNotice('Novo pedido para a fábrica', resumoAviso(p), p.id)
-          );
-        } else if (role === 'lancamento') {
-          if (avisosRef.current.prontos) eventos.prontosAgora.forEach((p) =>
-            pushNotice('Pedido pronto', resumoAviso(p), p.id)
-          );
-        }
-      },
-      (err) => {
-        console.error('Erro Firestore:', err);
-        showError('Falha ao carregar pedidos. Verifique conexão e permissões.');
-      }
-    );
-    return () => unsub();
-  }, [role, pushNotice, showError]);
+  useEffect(() => subscribeToOrderUpdates(role, {
+    listenPedidos,
+    setPedidos,
+    getAvisos: () => avisosRef.current,
+    pushNotice,
+    summarizeNotice: resumoAviso,
+    reportError: (err) => {
+      console.error('Erro Firestore:', err);
+      showError('Falha ao carregar pedidos. Verifique conexão e permissões.');
+    },
+  }), [role, pushNotice, showError]);
 
   // Print trigger & cleanup
   useEffect(() => {
