@@ -1,0 +1,1249 @@
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, ChevronDown, ChevronRight, Copy, FileText, LogOut, Pencil, Printer, RefreshCw, Search, Trash2, WifiOff, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  addPedido,
+  deletePedido,
+  fetchDeliveredPedidos,
+  fetchPedidosAtualizados,
+  listenPedidos,
+  resolveUserRole,
+  signOutUser,
+  subscribeAuth,
+  updateItemProgress,
+  updateLaunchFields,
+  updatePedido,
+  updatePedidoStatus,
+} from './firebase';
+import type { Pedido, PedidoWritePayload, StatusFiltro, TabKey, ToastNotice, UserRole } from './types';
+import { agruparProntosPorDia, compararItensMLivre, dataPedidoPronto, embalagemDoItem, fmtDataHora, infoTelaDoItem, ordenarPedidos, textoQtdOutro } from './utils';
+import { LoginScreen } from './components/LoginScreen';
+import { ApprovalWorkspace } from './components/ApprovalWorkspace';
+import { OrderForm, type DraftOrderPayload } from './components/OrderForm';
+import { OrderCard } from './components/OrderCard';
+import { FactoryView } from './components/FactoryView';
+import { ConfirmLaunchDialog, SimpleConfirmDialog } from './components/Dialogs';
+import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
+
+import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos'; import { updateNoticePreferences } from './noticePreferences'; import { subscribeToOnlineStatus } from './onlineStatusSubscription'; import { subscribeToOrderUpdates } from './orderListenerSubscription';
+import { buildFactoryItemUpdate } from './factoryItemUpdate';
+import { readCachedClientes, writeCachedClientes } from './cacheClientes';
+import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';import { hasProductionItems } from './hasProductionItems';
+import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
+import { deriveMLivreOrderLists } from './mlivreLists';
+import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
+import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists'; import { getFactoryPrintTitle } from './factoryPrintTitle';
+import { mergeDeliveredOrders } from './mergeDeliveredOrders';
+import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
+import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup'; import { formatMLivreConfirmationDay } from './formatMLivreConfirmationDay'; import { getNotificationTestMessage } from './notificationTestMessage';import { getDisplayedTotalWeightKg } from './displayedOrderWeightKg'; import { getMLivreReadyTotalWeightLabel } from './mlivreReadyTotalWeightLabel';import { getReadyOrderStatusLabel } from './readyOrderStatusLabel'; import { getNotificationPermissionLabel } from './notificationPermissionLabel'; import { getMLivreOrderHeading } from './mlivreOrderHeading'; import { getMLivreItemWeightLabel } from './mlivreItemWeightLabel'; import { getMLivreReadyItemMaterialLabel } from './mlivreReadyItemMaterialLabel';import { getMLivreReadyItemPackageLabel } from './mlivreReadyItemPackageLabel'; import { getMLivreReadyItemQuantityLabel } from './mlivreReadyItemQuantityLabel'; import { getMLivreReadyOrderCustomerLabel } from './mlivreReadyOrderCustomerLabel';
+import { hasLegacyReadyOrdersWithoutCompletionTime } from './mlivreReadyTimestampWarning';
+
+export default function App() {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [authError, setAuthError] = useState('');
+
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [deliveredPedidos, setDeliveredPedidos] = useState<Pedido[]>([]);
+  const [deliveredLoaded, setDeliveredLoaded] = useState(false);
+  const [loadingDelivered, setLoadingDelivered] = useState(false);
+
+  const [cachedClientes, setCachedClientes] = useState<string[]>(() => readCachedClientes());
+  const [activeTab, setActiveTab] = useState<TabKey>('pedidos');
+  const [approvalTrigger, setApprovalTrigger] = useState(0);
+
+  const [editingPedido, setEditingPedido] = useState<Pedido | null>(null);
+  const [duplicatingPedido, setDuplicatingPedido] = useState<Pedido | null>(null);
+  const [pendingLaunch, setPendingLaunch] = useState<DraftOrderPayload | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [pendingDeleteMLivreDay, setPendingDeleteMLivreDay] = useState<string | null>(null);
+  const [atualizandoMLivre, setAtualizandoMLivre] = useState(false);
+  const [deletingOrder, setDeletingOrder] = useState(false);
+
+  const [pendingDeliverId, setPendingDeliverId] = useState<string | null>(null);
+  const [deliveringOrder, setDeliveringOrder] = useState(false);
+
+  const [filtroBusca, setFiltroBusca] = useState('');
+  const deferredBusca = useDeferredValue(filtroBusca);
+  const [filtroStatus, setFiltroStatus] = useState<StatusFiltro>('todos');
+
+  const [filtroMLivreBusca, setFiltroMLivreBusca] = useState('');
+  const deferredMLivreBusca = useDeferredValue(filtroMLivreBusca);
+  const [filtroMLivreData, setFiltroMLivreData] = useState('');
+
+  const [prontosOpen, setProntosOpen] = useState(false);
+  const [entreguesOpen, setEntreguesOpen] = useState(false);
+  const [mLivreProntosOpen, setMLivreProntosOpen] = useState(false);
+
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+  const [avisos, setAvisos] = useState<AvisosConfig>(lerAvisos);
+  const avisosRef = useRef(avisos);
+  const [avisoTeste, setAvisoTeste] = useState('');
+  const mudarAvisos = (chave: keyof AvisosConfig, valor: boolean) => {
+    if (chave === 'som' && valor) prepararSom();
+    const next = updateNoticePreferences(avisosRef.current, chave, valor);
+    avisosRef.current = next;
+    setAvisos(next);
+    try { localStorage.setItem(AVISOS_KEY, JSON.stringify(next)); } catch { /* Preferência apenas nesta sessão */ }
+  };
+
+  const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const [appError, setAppError] = useState('');
+  const [confirmingVisto, setConfirmingVisto] = useState(false);
+
+  const [formResetKey, setFormResetKey] = useState(0);
+  const [pdfPreview, setPdfPreview] = useState<ReturnType<typeof buildPdfPreviewData>>(null);
+  const [printRequestId, setPrintRequestId] = useState(0);
+  const [printData, setPrintData] = useState<{
+    pedidos: Pedido[];
+    titulo: string;
+    emittedAt?: number;
+  }>({
+    pedidos: [],
+    titulo: '',
+  });
+
+  const errorTimerRef = useRef<number | null>(null);
+  const toastTimersRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}service-worker.js`, { scope: import.meta.env.BASE_URL })
+      .catch((error) => console.warn('Service worker indisponível:', error));
+  }, []);
+
+  useEffect(() => {
+    const toastTimers = toastTimersRef.current;
+    return () => {
+      if (errorTimerRef.current) window.clearTimeout(errorTimerRef.current);
+      toastTimers.forEach((id) => window.clearTimeout(id));
+      toastTimers.clear();
+    };
+  }, []);
+
+  const showError = useCallback((msg: string) => {
+    setAppError(msg);
+    if (errorTimerRef.current) window.clearTimeout(errorTimerRef.current);
+    errorTimerRef.current = window.setTimeout(() => setAppError(''), 7000);
+  }, []);
+
+  const pushNotice = useCallback((title: string, body: string, id: string, testar = false) => {
+    if (avisosRef.current.som) tocarSom();
+    if (shouldShowBrowserNotification(document.hidden || testar, typeof window !== 'undefined', typeof window !== 'undefined' && 'Notification' in window, typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported')) {
+      void exibirAvisoNavegador(title, body, id).then((ok) => {
+        if (testar) setAvisoTeste(ok ? 'Aviso enviado ao navegador. Se não apareceu, confira as permissões e o Não Perturbe.' : 'O navegador não conseguiu exibir o aviso externo. O aviso dentro do app continua disponível.');
+      });
+    }
+
+    const toastId = `${id}-${Date.now()}`;
+    setToasts((prev) => appendToastNotice(prev, { id: toastId, title, body }));
+    const timerId = window.setTimeout(() => {
+      toastTimersRef.current.delete(timerId);
+      setToasts((prev) => removeToastNotice(prev, toastId));
+    }, 6000);
+    toastTimersRef.current.add(timerId);
+  }, []);
+
+  useEffect(() => subscribeToOnlineStatus(window, setIsOnline), []);
+
+  // Auth listener
+  useEffect(() => {
+    const unsub = subscribeAuth((nextUser) => {
+      setAuthReady(true);
+      if (!nextUser) {
+        setUser(null);
+        setRole(null);
+        setPedidos([]);
+        setDeliveredPedidos([]);
+        setDeliveredLoaded(false);
+        setEditingPedido(null);
+        setDuplicatingPedido(null);
+        return;
+      }
+      const resolved = resolveUserRole(nextUser);
+      if (!resolved) {
+        signOutUser();
+        setAuthError('Este usuário não está autorizado neste app.');
+        return;
+      }
+      setAuthError('');
+      setUser(nextUser);
+      setRole(resolved);
+      setActiveTab(roleStartTab(resolved));
+    });
+    return () => unsub();
+  }, []);
+
+  // Firestore listener
+  useEffect(() => subscribeToOrderUpdates(role, {
+    listenPedidos,
+    setPedidos,
+    getAvisos: () => avisosRef.current,
+    pushNotice,
+    summarizeNotice: resumoAviso,
+    reportError: (err) => {
+      console.error('Erro Firestore:', err);
+      showError('Falha ao carregar pedidos. Verifique conexão e permissões.');
+    },
+  }), [role, pushNotice, showError]);
+
+  // Print trigger & cleanup
+  useEffect(() => {
+    if (!printRequestId || !printData.pedidos.length) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [printRequestId, printData.pedidos]);
+
+  // Do not clear printData on `afterprint`: some mobile print flows dispatch
+  // that event before the PDF preview/export has finished consuming the page.
+  // Keeping this hidden snapshot prevents the generated PDF from going blank;
+  // the next print request replaces it, and unmounting the app releases it.
+
+  const loadDeliveredIfNeeded = useCallback(async () => {
+    if (role !== 'lancamento' || deliveredLoaded || loadingDelivered) return;
+    setLoadingDelivered(true);
+    try {
+      const lista = await fetchDeliveredPedidos();
+      setDeliveredPedidos(lista);
+      setDeliveredLoaded(true);
+    } catch (err) {
+      console.error('Erro ao carregar entregues:', err);
+      showError('Não foi possível carregar os pedidos entregues.');
+    } finally {
+      setLoadingDelivered(false);
+    }
+  }, [role, deliveredLoaded, loadingDelivered, showError]);
+
+  useEffect(() => {
+    if (role !== 'lancamento') return;
+    if (shouldLoadDeliveredOrders(role, entreguesOpen, filtroStatus, deferredBusca, deferredMLivreBusca, filtroMLivreData)) {
+      loadDeliveredIfNeeded();
+    }
+  }, [
+    role,
+    entreguesOpen,
+    filtroStatus,
+    deferredBusca,
+    deferredMLivreBusca,
+    filtroMLivreData,
+    loadDeliveredIfNeeded,
+  ]);
+
+  // Derived lists
+  const allPedidos = useMemo(
+    () => mergeDeliveredOrders(pedidos, deliveredPedidos),
+    [pedidos, deliveredPedidos]
+  );
+
+  const clientesDisponiveis = useMemo(
+    () => deriveAvailableClients(cachedClientes, allPedidos),
+    [cachedClientes, allPedidos]
+  );
+
+  const sortedAll = useMemo(() => ordenarPedidos(allPedidos), [allPedidos]);
+
+  const { ativosNormais, prontosNormais, entreguesNormais } = useMemo(() => deriveNormalOrderLists(sortedAll, deferredBusca, filtroStatus), [sortedAll, deferredBusca, filtroStatus]);
+
+  const { ativosMLivre, prontosMLivre } = useMemo(
+    () => deriveMLivreOrderLists(sortedAll, deferredMLivreBusca, filtroMLivreData),
+    [sortedAll, deferredMLivreBusca, filtroMLivreData]
+  );
+
+  const prontosMLivrePorDia = useMemo(() => agruparProntosPorDia(prontosMLivre), [prontosMLivre]);
+
+  const fabricaMLivrePendentesCount = useMemo(() => countMLivreFactoryPending(pedidos), [pedidos]); const gruposMLivreProntosNaoVistos = useMemo(() => deriveMLivreReadyUnseenGroups(pedidos), [pedidos]);
+
+  const hasMLivreVistoPendente = gruposMLivreProntosNaoVistos.length > 0;
+
+  // Handlers
+  const handleConfirmLaunch = async () => {
+    if (!pendingLaunch) return;
+    setSavingOrder(true);
+    try {
+      const anterior = pendingLaunch.editingId
+        ? findOrderById(allPedidos, pendingLaunch.editingId) || null
+        : null;
+
+      const agora = Date.now();
+      const emailAtual = user?.email || '';
+      const dados = buildPedidoWritePayload(pendingLaunch, anterior, emailAtual, agora);
+
+      if (pendingLaunch.editingId) {
+        await updatePedido(pendingLaunch.editingId, dados);
+        if (anterior?.entregue && deliveredLoaded) {
+          const editado = buildDeliveredOrderFromWrite(dados, pendingLaunch.editingId);
+          setDeliveredPedidos((prev) =>
+            replaceDeliveredOrderById(prev, editado)
+          );
+        }
+      } else {
+        await addPedido(dados);
+      }
+
+      if (!pendingLaunch.mLivre) {
+        const nome = pendingLaunch.cliente.trim();
+        if (shouldAddCachedClient(cachedClientes, nome)) {
+          const updated = addCachedClientIfEligible(cachedClientes, nome)!;
+          setCachedClientes(updated);
+          writeCachedClientes(updated);
+        }
+      }
+
+      setPendingLaunch(null);
+      setEditingPedido(null);
+      setDuplicatingPedido(null);
+      setFormResetKey((k) => k + 1);
+    } catch (err) {
+      console.error('Erro ao salvar:', err);
+      showError('Não foi possível salvar o pedido no Firebase.');
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const handleEditPedido = useCallback(
+    (id: string) => {
+      const p = findOrderById(allPedidos, id);
+      if (!p) return;
+      setDuplicatingPedido(null);
+      setEditingPedido(p);
+      setActiveTab(getOrderEditorTab(p.mLivre));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [allPedidos]
+  );
+
+  const handleDuplicatePedido = useCallback(
+    (id: string) => {
+      const p = findOrderById(allPedidos, id);
+      if (!p) return;
+      setEditingPedido(null);
+      setDuplicatingPedido(p);
+      setActiveTab(getOrderEditorTab(p.mLivre));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [allPedidos]
+  );
+
+  const handlePdfPedido = useCallback(
+    (id: string) => {
+      const p = findOrderById(allPedidos, id);
+      if (!p) return;
+      setPdfPreview(buildPdfPreviewData([p], 'Pedido de Produção', Date.now()));
+    },
+    [allPedidos]
+  );
+
+  const handlePdfProducao = () => {
+    const lista = deriveProductionPrintList(sortedAll);
+    if (!lista.length) {
+      showError('Nenhum pedido em produção para imprimir.');
+      return;
+    }
+    setPdfPreview(buildPdfPreviewData(lista, 'Pedidos em Produção', Date.now()));
+  };
+
+  const handlePdfGeral = () => {
+    const lista = deriveGeneralPrintList(sortedAll);
+    if (!lista.length) {
+      showError('Nenhum pedido ativo para imprimir.');
+      return;
+    }
+    setPdfPreview(buildPdfPreviewData(lista, 'Relação de Pedidos', Date.now()));
+  };
+
+  const handlePdfFactory = (lista: Pedido[], mLivre: boolean) => {
+    if (!lista.length) {
+      showError('Nenhum pedido em produção para imprimir.');
+      return;
+    }
+    const titulo = getFactoryPrintTitle(mLivre);
+    setPdfPreview(buildPdfPreviewData(lista, titulo, Date.now()));
+  };
+
+  const atualizarPedidos = async () => {
+    if (!role || atualizandoMLivre) return;
+    setAtualizandoMLivre(true);
+    try {
+      const atualizados = await fetchPedidosAtualizados(role);
+      setPedidos(atualizados);
+    } catch (err) {
+      console.error('Erro ao atualizar pedidos:', err);
+      showError('Não foi possível atualizar os pedidos. Verifique a conexão e tente novamente.');
+    } finally {
+      setAtualizandoMLivre(false);
+    }
+  };
+
+  const handlePdfMLivre = () => {
+    const lista = deriveMLivrePrintList(ativosMLivre, prontosMLivrePorDia);
+    if (!lista.length) {
+      showError('Nenhum pedido M.Livre ativo para imprimir.');
+      return;
+    }
+    setPdfPreview(buildPdfPreviewData(lista, 'Relação de Pedidos · M.Livre', Date.now()));
+  };
+
+  const handleDeleteMLivreDayConfirm = async () => {
+    if (!pendingDeleteMLivreDay) return;
+    const ids = deriveMLivreReadyDeletionIds(allPedidos, pendingDeleteMLivreDay);
+    if (!ids.length) {
+      setPendingDeleteMLivreDay(null);
+      return;
+    }
+    setDeletingOrder(true);
+    try {
+      await Promise.all(ids.map((id) => deletePedido(id)));
+      setDeliveredPedidos((prev) => removeDeliveredOrdersById(prev, ids));
+      if (ids.includes(editingPedido?.id || '')) setEditingPedido(null);
+      if (ids.includes(duplicatingPedido?.id || '')) setDuplicatingPedido(null);
+      setPendingDeleteMLivreDay(null);
+    } catch (err) {
+      console.error('Erro ao excluir pedidos M.Livre do dia:', err);
+      showError('Não foi possível apagar todos os pedidos prontos desse dia.');
+    } finally {
+      setDeletingOrder(false);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!pendingDeleteId) return;
+    setDeletingOrder(true);
+    try {
+      await deletePedido(pendingDeleteId);
+      setDeliveredPedidos((prev) => removeDeliveredOrdersById(prev, [pendingDeleteId]));
+      if (editingPedido?.id === pendingDeleteId) setEditingPedido(null);
+      if (duplicatingPedido?.id === pendingDeleteId) setDuplicatingPedido(null);
+      setPendingDeleteId(null);
+    } catch (err) {
+      console.error('Erro ao excluir:', err);
+      showError('Não foi possível excluir o pedido.');
+    } finally {
+      setDeletingOrder(false);
+    }
+  };
+
+  const handleDeliverConfirm = async () => {
+    if (!pendingDeliverId) return;
+    const pedido = findOrderById(pedidos, pendingDeliverId);
+    if (!pedido) return;
+    setDeliveringOrder(true);
+    try {
+      const ts = Date.now();
+      await updatePedidoStatus(
+        pendingDeliverId,
+        { entregue: true, entregueEm: ts },
+        hasProductionItems(pedido.itens)
+      );
+      if (deliveredLoaded) {
+        setDeliveredPedidos((prev) => prependDeliveredOrder(prev, { ...pedido, entregue: true, entregueEm: ts }));
+      }
+      setPendingDeliverId(null);
+    } catch (err) {
+      console.error('Erro ao marcar entrega:', err);
+      showError('Não foi possível registrar a entrega.');
+    } finally {
+      setDeliveringOrder(false);
+    }
+  };
+
+  const handleConfirmarVistoMLivre = async () => {
+    if (!gruposMLivreProntosNaoVistos.length) return;
+    setConfirmingVisto(true);
+    try {
+      const ts = Date.now();
+      await Promise.all(
+        gruposMLivreProntosNaoVistos.map((p) =>
+          updateLaunchFields(p.id, { mLivreVisto: true, mLivreVistoEm: ts })
+        )
+      );
+    } catch (err) {
+      console.error('Erro ao confirmar visto M.Livre:', err);
+      showError('Não foi possível confirmar o aviso.');
+    } finally {
+      setConfirmingVisto(false);
+    }
+  };
+
+  const handleToggleFactoryItem = useCallback(
+    async (pedidoId: string, itemIdx: number, pesoKg?: number) => {
+      const pedido = findOrderById(pedidos, pedidoId);
+      if (!pedido) return;
+      const update = buildFactoryItemUpdate(pedido, itemIdx, pesoKg);
+      if (!update) return;
+      try {
+        await updateItemProgress(pedidoId, update.estribosProntos, update.retirarDePronto, update.pesoKgPorItem);
+      } catch (err) {
+        console.error('Erro ao atualizar item:', err);
+        showError('Não foi possível atualizar o item.');
+      }
+    },
+    [pedidos, showError]
+  );
+
+  const handleConfirmOrderReady = useCallback(
+    async (pedidoId: string) => {
+      const pedido = findOrderById(pedidos, pedidoId);
+      if (!canConfirmOrderReady(pedido)) return;
+      try {
+        await updatePedidoStatus(pedidoId, { pronto: true, prontoEm: Date.now() });
+      } catch (err) {
+        console.error('Erro ao confirmar pedido pronto:', err);
+        showError('Não foi possível confirmar o pedido.');
+      }
+    },
+    [pedidos, showError]
+  );
+
+  const handleRequestNotifications = async () => {
+    if (!('Notification' in window)) return;
+    try {
+      if ('serviceWorker' in navigator) {
+        await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}service-worker.js`, { scope: import.meta.env.BASE_URL });
+        await navigator.serviceWorker.ready;
+      }
+      const perm = await Notification.requestPermission();
+      setNotifPermission(perm);
+      if (perm !== 'granted') setAvisoTeste('Permissão não concedida. Confira as configurações de notificações do Chrome.');
+    } catch {
+      setAvisoTeste('Não foi possível ativar os avisos neste navegador.');
+    }
+  };
+  const handleTestarAvisos = () => {
+    if (avisos.som) prepararSom();
+    setAvisoTeste(getNotificationTestMessage(notifPermission));
+      
+      
+    pushNotice('Teste de aviso', 'Exemplo: pedido de Cliente · URGENTE', 'teste', true);
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8f9fa]">
+        <div className="text-sm font-semibold text-slate-500">Carregando...</div>
+      </div>
+    );
+  }
+
+  if (!user || !role) {
+    return <LoginScreen externalError={authError} />;
+  }
+
+  if (role === 'patrao') return <ApprovalWorkspace user={user} canReview={false} />;
+
+  const pendingDeletePedido = pendingDeleteId ? findOrderById(allPedidos, pendingDeleteId) : null;
+  const pendingDeliverPedido = pendingDeliverId ? findOrderById(pedidos, pendingDeliverId) : null;
+
+  const {
+    showActiveSection,
+    showProntosSection,
+    showEntreguesSection,
+    showProntosOpen,
+    showEntreguesOpen,
+    hasMLivreFilter,
+    showMLivreProntosOpen,
+  } = deriveOrderSectionVisibility({
+    status: filtroStatus,
+    busca: deferredBusca,
+    ativosNormaisCount: ativosNormais.length,
+    prontosNormaisCount: prontosNormais.length,
+    entreguesNormaisCount: entreguesNormais.length,
+    prontosOpen,
+    entreguesOpen,
+    buscaMLivre: deferredMLivreBusca,
+    dataMLivre: filtroMLivreData,
+    ativosMLivreCount: ativosMLivre.length,
+    prontosMLivreCount: prontosMLivre.length,
+    mLivreProntosOpen,
+  });
+
+  return (
+    <>
+      <div id="appRoot" className={`min-h-screen flex flex-col bg-[#f8f9fa] ${activeTab === 'mlivre' ? 'mlivre-screen' : ''}`}>
+        {/* Top bar — clean 3-zone contract */}
+        <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 sm:py-0 sm:h-16 flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-2 gap-x-3 sm:gap-8">
+            <span className="order-1 text-base sm:text-xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+              ARAMES <span className="text-red-600">BRASIL</span>
+            </span>
+
+            <nav
+              aria-label="Navegação principal"
+              className="order-3 sm:order-2 w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
+            >
+              {role === 'conferencia' ? (
+                <span className="px-4 py-2 text-sm font-bold text-yellow-900">Conferência M.Livre · Somente leitura</span>
+              ) : role === 'lancamento' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingPedido(null);
+                      setDuplicatingPedido(null);
+                      setActiveTab('pedidos');
+                    }}
+                    className={`px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 text-center cursor-pointer ${
+                      activeTab === 'pedidos'
+                        ? 'bg-white text-red-600 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Lançamentos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setApprovalTrigger(n => n + 1)}
+                    className={`px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 text-center cursor-pointer ${activeTab === 'approvals' ? 'bg-white text-red-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                  >
+                    Aprovações
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingPedido(null);
+                      setDuplicatingPedido(null);
+                      setActiveTab('mlivre');
+                    }}
+                    className={`px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      activeTab === 'mlivre'
+                        ? 'bg-yellow-100 text-yellow-900 shadow-xs'
+                        : hasMLivreVistoPendente
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    M.Livre
+                    {hasMLivreVistoPendente && (
+                      <span className="font-mono-num text-[11px] font-bold">
+                        ({gruposMLivreProntosNaoVistos.length})
+                      </span>
+                    )}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('fabrica')}
+                    className={`px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 text-center cursor-pointer ${
+                      activeTab === 'fabrica'
+                        ? 'bg-white text-red-600 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Fábrica
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('fabrica-mlivre')}
+                    className={`px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      activeTab === 'fabrica-mlivre'
+                        ? 'bg-yellow-100 text-yellow-900 shadow-xs'
+                        : fabricaMLivrePendentesCount > 0
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Fábrica M.Livre
+                    {fabricaMLivrePendentesCount > 0 && (
+                      <span className="font-mono-num text-[11px] font-bold">
+                        ({fabricaMLivrePendentesCount})
+                      </span>
+                    )}
+                  </button>
+                </>
+              )}
+            </nav>
+
+            <button
+              type="button"
+              onClick={() => signOutUser()}
+              className="order-2 sm:order-3 min-h-[38px] sm:min-h-[40px] px-3 py-1.5 sm:py-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sair
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+          {role === 'lancamento' && <ApprovalWorkspace user={user} canReview openTrigger={approvalTrigger} />}
+
+          {/* Offline warning only when disconnected */}
+          {!isOnline && (
+            <div
+              role="status"
+              className="flex items-center gap-2 px-4 py-2.5 bg-amber-50 border border-amber-300 rounded-xl text-xs font-semibold text-amber-900"
+            >
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span>Sem conexão com a internet. Os dados em cache continuam visíveis e serão sincronizados ao reconectar.</span>
+            </div>
+          )}
+
+          {role !== 'conferencia' && <details className="bg-white border border-slate-200 rounded-xl text-sm">
+            <summary className="flex items-center gap-2 px-4 py-3 font-bold text-slate-700 cursor-pointer">
+              <Bell className="w-4 h-4 text-red-600" /> Avisos de pedidos
+            </summary>
+            <div className="px-4 pb-4 space-y-3 text-slate-700">
+              <p className="text-xs">Grátis neste aparelho. Mantenha o aplicativo aberto para receber avisos; em segundo plano, o navegador pode limitar a entrega.</p>
+              <p className="text-xs" role="status">
+                {getNotificationPermissionLabel(notifPermission)}
+              </p>
+              {notifPermission === 'default' && <button type="button" onClick={handleRequestNotifications} className="px-3 py-2 text-xs font-bold text-white bg-red-600 rounded-md cursor-pointer">Ativar notificações</button>}
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium">
+                {role === 'fabrica' && <label className="flex items-center gap-2"><input type="checkbox" checked={avisos.novos} onChange={e => mudarAvisos('novos', e.target.checked)} /> Avisar novos pedidos</label>}
+                {role === 'lancamento' && <label className="flex items-center gap-2"><input type="checkbox" checked={avisos.prontos} onChange={e => mudarAvisos('prontos', e.target.checked)} /> Avisar pedidos prontos</label>}
+                <label className="flex items-center gap-2"><input type="checkbox" checked={avisos.som} onChange={e => mudarAvisos('som', e.target.checked)} /> Som opcional</label>
+              </div>
+              <p className="text-xs text-slate-500">Para habilitar o som após abrir a página, toque em Testar aviso. O aparelho não deve estar no silencioso.</p>
+              <button type="button" onClick={handleTestarAvisos} className="px-3 py-2 text-xs font-bold text-red-700 border border-red-300 rounded-md cursor-pointer">Testar aviso</button>
+              {avisoTeste && <p role="status" className="text-xs">{avisoTeste}</p>}
+            </div>
+          </details>}
+
+          {/* M.Livre ready acknowledgement bar */}
+          {role === 'lancamento' && hasMLivreVistoPendente && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-emerald-50 border border-emerald-300 rounded-xl text-sm">
+              <span className="font-bold text-emerald-900">
+                Pedidos M.Livre concluídos ({gruposMLivreProntosNaoVistos.length}).
+              </span>
+              <button
+                type="button"
+                disabled={confirmingVisto}
+                onClick={handleConfirmarVistoMLivre}
+                className="min-h-[38px] px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 rounded-lg cursor-pointer"
+              >
+                {confirmingVisto ? 'Confirmando...' : 'Confirmar visto'}
+              </button>
+            </div>
+          )}
+
+          {/* Role: Lançamento */}
+          {shouldRenderOrderForm(role, activeTab) && (
+            <>
+              {role === 'lancamento' && <OrderForm
+                mLivre={activeTab === 'mlivre'}
+                resetKey={formResetKey}
+                clientesDisponiveis={clientesDisponiveis}
+                editingPedido={
+                  selectOrderEditorSources(editingPedido, duplicatingPedido, activeTab === 'mlivre').editingPedido
+                }
+                duplicatingPedido={
+                  selectOrderEditorSources(editingPedido, duplicatingPedido, activeTab === 'mlivre').duplicatingPedido
+                }
+                onCancelEdit={() => {
+                  setEditingPedido(null);
+                  setFormResetKey((k) => k + 1);
+                }}
+                onCancelDuplicate={() => {
+                  setDuplicatingPedido(null);
+                  setFormResetKey((k) => k + 1);
+                }}
+                onRequestLaunch={(payload) => setPendingLaunch(payload)}
+              />}
+
+              {activeTab === 'pedidos' ? (
+                <section className="space-y-4 pt-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <h2 className="text-lg font-extrabold text-slate-900">Pedidos lançados</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={atualizarPedidos}
+                        disabled={atualizandoMLivre}
+                        className="min-h-[42px] px-3.5 py-2 inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                        title="Buscar pedidos novamente"
+                      >
+                        <RefreshCw className={`w-4 h-4 text-slate-600 ${atualizandoMLivre ? 'animate-spin' : ''}`} />
+                        {atualizandoMLivre ? 'Atualizando...' : 'Atualizar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePdfProducao}
+                        className="min-h-[42px] px-3.5 py-2 inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4 text-slate-600" />
+                        PDF em produção
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePdfGeral}
+                        className="min-h-[42px] px-3.5 py-2 inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4 text-slate-600" />
+                        PDF completo
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Filter bar */}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={filtroBusca}
+                        onChange={(e) => setFiltroBusca(e.target.value)}
+                        placeholder="Buscar cliente, medida ou bitola"
+                        className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-600"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        aria-label="Filtrar por status"
+                        value={filtroStatus}
+                        onChange={(e) => setFiltroStatus(e.target.value as StatusFiltro)}
+                        className="flex-1 sm:flex-none min-h-[42px] px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-600"
+                      >
+                        <option value="todos">Todos os status</option>
+                        <option value="urgente">Urgentes</option>
+                        <option value="produzindo">Produzindo</option>
+                        <option value="pronto">Prontos</option>
+                        <option value="entregue">Entregues</option>
+                      </select>
+                      {(filtroBusca || filtroStatus !== 'todos') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFiltroBusca('');
+                            setFiltroStatus('todos');
+                          }}
+                          className="min-h-[42px] px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shrink-0 cursor-pointer"
+                        >
+                          Limpar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Lazy collapsible Ready section */}
+                  {showProntosSection && (
+                    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setProntosOpen((prev) => !prev)}
+                        aria-expanded={showProntosOpen}
+                        className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          {showProntosOpen ? (
+                            <ChevronDown className="w-4 h-4" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4" />
+                          )}
+                          Pedidos prontos
+                        </span>
+                        <span className="font-mono-num text-xs font-bold text-slate-600">
+                          {prontosNormais.length}
+                        </span>
+                      </button>
+                      {showProntosOpen && (
+                        <div className="p-3 pt-1 border-t border-slate-100 space-y-3">
+                          {prontosNormais.length ? (
+                            <div className="space-y-3">
+                              {prontosNormais.map((p) => (
+                                <OrderCard key={p.id} pedido={p} canEdit onEdit={handleEditPedido} onDuplicate={handleDuplicatePedido} onPdf={handlePdfPedido} onDelete={setPendingDeleteId} showItemWeights />
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-center text-sm text-slate-500 py-4">
+                              Nenhum pedido pronto.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Active orders */}
+                  {showActiveSection && (
+                    <div className="space-y-3">
+                      {ativosNormais.length ? (
+                        ativosNormais.map((p) => (
+                          <OrderCard
+                            key={p.id}
+                            pedido={p}
+                            showItemWeights
+                            canEdit
+                            onEdit={handleEditPedido}
+                            onDuplicate={handleDuplicatePedido}
+                            onPdf={handlePdfPedido}
+                            onDelete={setPendingDeleteId}
+                          />
+                        ))
+                      ) : (
+                        <p className="text-center text-sm text-slate-500 py-8 bg-white border border-slate-200 rounded-xl">
+                          Nenhum pedido em andamento.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Lazy collapsible Delivered section */}
+                  {showEntreguesSection && (
+                    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setEntreguesOpen((prev) => !prev)}
+                        aria-expanded={showEntreguesOpen}
+                        className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-sm font-bold text-emerald-800 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          {showEntreguesOpen ? (
+                            <ChevronDown className="w-4 h-4" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4" />
+                          )}
+                          Pedidos entregues
+                        </span>
+                        <span className="font-mono-num text-xs font-bold text-emerald-700">
+                          {deliveredLoaded ? entreguesNormais.length : '…'}
+                        </span>
+                      </button>
+                      {showEntreguesOpen && (
+                        <div className="p-3 pt-1 border-t border-slate-100 space-y-3">
+                          {loadingDelivered ? (
+                            <p className="text-center text-sm text-slate-500 py-4">
+                              Carregando pedidos entregues...
+                            </p>
+                          ) : entreguesNormais.length ? (
+                            entreguesNormais.map((p) => (
+                              <OrderCard
+                                key={p.id}
+                                pedido={p}
+                                canEdit
+                                onEdit={handleEditPedido}
+                                onDuplicate={handleDuplicatePedido}
+                                onPdf={handlePdfPedido}
+                                onDelete={setPendingDeleteId}
+                              />
+                            ))
+                          ) : (
+                            <p className="text-center text-sm text-slate-500 py-4">
+                              Nenhum pedido entregue.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              ) : (
+                /* M.Livre Orders List */
+                <section className="mlivre-orders-list space-y-4 pt-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-extrabold text-yellow-950 border-l-4 border-yellow-400 pl-2.5">
+                        M.Livre em produção
+                      </h2>
+                      <span className="font-mono-num text-xs font-bold text-yellow-800">
+                        ({ativosMLivre.length})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={atualizarPedidos}
+                        disabled={atualizandoMLivre}
+                        className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                        title="Buscar pedidos novamente e reorganizar a lista"
+                      >
+                        <RefreshCw className={`w-4 h-4 text-slate-600 ${atualizandoMLivre ? 'animate-spin' : ''}`} />
+                        {atualizandoMLivre ? 'Atualizando...' : 'Atualizar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePdfMLivre}
+                        className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4 text-slate-600" />
+                        PDF M.Livre
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* M.Livre Filter bar */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="relative flex-1 min-w-[200px]">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={filtroMLivreBusca}
+                        onChange={(e) => setFiltroMLivreBusca(e.target.value)}
+                        placeholder="Buscar medida, bitola ou observação"
+                        className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-200 focus:border-yellow-500"
+                      />
+                    </div>
+                    <input
+                      type="date"
+                      title="Em produção: data de entrada. Prontos: data de conclusão."
+                      aria-label="Filtrar por data de entrada ou, nos prontos, de conclusão"
+                      value={filtroMLivreData}
+                      onChange={(e) => setFiltroMLivreData(e.target.value)}
+                      className="min-h-[42px] px-3 py-2 text-sm font-mono-num bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-200 focus:border-yellow-500"
+                    />
+                    {hasMLivreFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFiltroMLivreBusca('');
+                          setFiltroMLivreData('');
+                        }}
+                        className="min-h-[42px] px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg cursor-pointer"
+                      >
+                        Limpar
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    {ativosMLivre.length ? (
+                      ativosMLivre.map((p) => (
+                        <OrderCard
+                          key={p.id}
+                          pedido={p}
+                          canEdit={role === 'lancamento'}
+                          onEdit={handleEditPedido}
+                          onDuplicate={handleDuplicatePedido}
+                          onPdf={handlePdfPedido}
+                          onDelete={setPendingDeleteId}
+                        />
+                      ))
+                    ) : (
+                      <p className="text-center text-sm text-slate-500 py-8 bg-white border border-slate-200 rounded-xl">
+                        Nenhum pedido M.Livre em produção.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setMLivreProntosOpen((prev) => !prev)}
+                      aria-expanded={showMLivreProntosOpen}
+                      className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        {showMLivreProntosOpen ? (
+                          <ChevronDown className="w-4 h-4" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4" />
+                        )}
+                        Prontos
+                      </span>
+                      <span className="font-mono-num text-xs font-bold">{prontosMLivre.length}</span>
+                    </button>
+                    {showMLivreProntosOpen && (
+                      <div className="p-3 pt-1 border-t border-slate-100 space-y-3">
+                        {prontosMLivrePorDia.length ? (
+                          prontosMLivrePorDia.map(([dia, pedidosDoDia], index) => (
+                            <details key={dia} open={index === 0} className="relative bg-white border border-slate-200 rounded-lg overflow-hidden">
+                              <summary className="min-h-[48px] px-3 pr-12 py-2 flex items-center justify-between gap-3 text-sm font-bold text-slate-800 cursor-pointer list-none bg-slate-50">
+                                <span>Prontos em {dia.split('-').reverse().join('/')}</span>
+                                <span className="font-mono-num text-xs font-bold">{pedidosDoDia.length} pedidos</span>
+                              </summary>
+                              {role === 'lancamento' && <button
+                                type="button"
+                                aria-label={`Apagar todos os pedidos prontos de ${dia.split('-').reverse().join('/')}`}
+                                title="Apagar todos os pedidos prontos deste dia"
+                                onClick={() => setPendingDeleteMLivreDay(dia)}
+                                className="absolute top-1.5 right-1.5 w-8 h-8 inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>}
+                              {hasLegacyReadyOrdersWithoutCompletionTime(pedidosDoDia) && <p className="px-3 py-2 text-xs text-slate-500">Pedidos antigos sem data de conclusão aparecem na data de entrada.</p>}
+                              <div className="overflow-x-auto border-t border-slate-200">
+                                <table className="w-full min-w-[760px] border-collapse text-sm">
+                                  <thead className="bg-white">
+                                    <tr className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                                      <th scope="col" className="px-3 py-2.5 text-left">Pedido</th>
+                                      <th scope="col" className="px-3 py-2.5 text-left">Itens</th>
+                                      <th scope="col" className="px-3 py-2.5 text-right">Peso</th>
+                                      <th scope="col" className="px-3 py-2.5 text-left">Obs.</th>
+                                      <th scope="col" className="px-3 py-2.5 text-right">Ações</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {pedidosDoDia.map((p) => {
+                                      const pesoTotal = getDisplayedTotalWeightKg(p.kg, p.pesoKgPorItem);
+                                      const clienteLabel = getMLivreReadyOrderCustomerLabel(p.numeroPedido, p.cliente);
+                                      return (
+                                        <tr key={p.id} className="align-top text-slate-800 hover:bg-slate-50/70">
+                                          <td className="px-3 py-3 min-w-[150px]">
+                                            <div className="font-bold text-slate-900">{getMLivreOrderHeading(p.numeroPedido, p.cliente)}</div>
+                                            {clienteLabel && <div className="mt-0.5 text-xs text-slate-600">{clienteLabel}</div>}
+                                            <div className="mt-1 text-xs text-emerald-700">{getReadyOrderStatusLabel(p.prontoEm, fmtDataHora)}</div>
+                                          </td>
+                                          <td className="px-3 py-3 min-w-[230px]">
+                                            <ul className="space-y-1">
+                                              {sortIndexedItems(p.itens, compararItensMLivre).map(({ item, itemIndex }) => (
+                                                <li key={itemIndex}>
+                                                  <span className="font-semibold">{getMLivreReadyItemPackageLabel(item, itemIndex, embalagemDoItem)}{infoTelaDoItem(item)?.medida || item.medida || '—'}</span>
+                                                  {' · '}{getMLivreReadyItemMaterialLabel(item, () => infoTelaDoItem(item))}
+                                                  {' · '}{getMLivreReadyItemQuantityLabel(item, textoQtdOutro)}
+                                                  {getMLivreItemWeightLabel(p.pesoKgPorItem?.[String(itemIndex)])}
+                                                </li>
+                                              ))}
+                                            </ul>
+                                          </td>
+                                          <td className="px-3 py-3 text-right font-mono-num whitespace-nowrap">{getMLivreReadyTotalWeightLabel(pesoTotal)}</td>
+                                          <td className="px-3 py-3 min-w-[140px] text-xs text-slate-600">{p.obs || '—'}</td>
+                                          <td className="px-3 py-3">
+                                            <div className="flex justify-end gap-1.5">
+                                              {role === 'lancamento' && <button type="button" onClick={() => handleEditPedido(p.id)} aria-label={`Editar pedido de ${p.cliente}`} title="Editar" className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"><Pencil className="w-4 h-4" /></button>}
+                                              {role === 'lancamento' && <button type="button" onClick={() => handleDuplicatePedido(p.id)} aria-label={`Duplicar pedido de ${p.cliente}`} title="Duplicar" className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"><Copy className="w-4 h-4" /></button>}
+                                              <button type="button" onClick={() => handlePdfPedido(p.id)} aria-label={`Gerar PDF do pedido de ${p.cliente}`} title="PDF" className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"><FileText className="w-4 h-4" /></button>
+                                              {role === 'lancamento' && <button type="button" onClick={() => setPendingDeleteId(p.id)} aria-label={`Excluir pedido de ${p.cliente}`} title="Excluir" className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100"><Trash2 className="w-4 h-4" /></button>}
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </details>
+                          ))
+                        ) : (
+                          <p className="text-center text-sm text-slate-500 py-4">
+                            Nenhum pedido M.Livre pronto.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+
+          {/* Role: Fábrica */}
+          {role === 'fabrica' && (activeTab === 'fabrica' || activeTab === 'fabrica-mlivre') && (
+            <FactoryView
+              pedidos={pedidos}
+              mLivreMode={activeTab === 'fabrica-mlivre'}
+              onAtualizar={atualizarPedidos}
+              atualizando={atualizandoMLivre}
+              onImprimir={(lista) => handlePdfFactory(lista, activeTab === 'fabrica-mlivre')}
+              onToggleItem={handleToggleFactoryItem}
+              onConfirmOrderReady={handleConfirmOrderReady}
+            />
+          )}
+        </main>
+
+        <PdfPreviewModal
+          open={Boolean(pdfPreview)}
+          pedidos={pdfPreview?.pedidos || []}
+          titulo={pdfPreview?.titulo || ''}
+          emittedAt={pdfPreview?.emittedAt}
+          onClose={() => setPdfPreview(null)}
+          onPrint={() => {
+            if (!pdfPreview) return;
+            setPrintData(pdfPreview);
+            setPrintRequestId((c) => c + 1);
+          }}
+        />
+      </div>
+
+      {/* Confirmation Dialogs */}
+      <ConfirmLaunchDialog
+        open={Boolean(pendingLaunch)}
+        cliente={pendingLaunch?.cliente || ''}
+        mLivre={Boolean(pendingLaunch?.mLivre)}
+        dataEntrada={pendingLaunch?.dataEntrada || ''}
+        pretensaoEntrega={pendingLaunch?.pretensaoEntrega || ''}
+        entregaMLivreHora={pendingLaunch?.entregaMLivreHora || ''}
+        urgente={Boolean(pendingLaunch?.urgente)}
+        itens={pendingLaunch?.itens || []}
+        obs={pendingLaunch?.obs || ''}
+        saving={savingOrder}
+        onCancel={() => setPendingLaunch(null)}
+        onConfirm={handleConfirmLaunch}
+      />
+
+      <SimpleConfirmDialog
+        open={Boolean(pendingDeleteMLivreDay)}
+        title="Apagar pedidos prontos do dia"
+        message={`Deseja apagar todos os ${countMLivreReadyOrdersForDay(allPedidos, pendingDeleteMLivreDay || '')} pedidos prontos de ${formatMLivreConfirmationDay(pendingDeleteMLivreDay)}? Esta ação não pode ser desfeita.`}
+        confirmLabel="Apagar pedidos do dia"
+        confirmVariant="danger"
+        busy={deletingOrder}
+        onCancel={() => setPendingDeleteMLivreDay(null)}
+        onConfirm={handleDeleteMLivreDayConfirm}
+      />
+
+      <SimpleConfirmDialog
+        open={Boolean(pendingDeleteId)}
+        title="Confirmar exclusão"
+        message={`Deseja apagar o pedido de ${pendingDeletePedido?.cliente || 'cliente'}? Esta ação não pode ser desfeita.`}
+        confirmLabel="Apagar pedido"
+        confirmVariant="danger"
+        busy={deletingOrder}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={handleDeleteConfirm}
+      />
+
+      <SimpleConfirmDialog
+        open={Boolean(pendingDeliverId)}
+        title="Confirmar entrega"
+        message={`Confirma que o pedido de ${pendingDeliverPedido?.cliente || 'cliente'} foi entregue?`}
+        confirmLabel="Confirmar entrega"
+        confirmVariant="success"
+        busy={deliveringOrder}
+        onCancel={() => setPendingDeliverId(null)}
+        onConfirm={handleDeliverConfirm}
+      />
+
+      {/* Error Banner */}
+      {appError && (
+        <div
+          role="alert"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-24px)] px-4 py-3 bg-red-50 border border-red-300 text-red-900 text-xs font-bold rounded-xl shadow-lg"
+        >
+          {appError}
+        </div>
+      )}
+
+      {/* Real-time Toasts */}
+      {toasts.length > 0 && (
+        <div className="fixed right-4 bottom-4 z-50 space-y-2 max-w-sm w-[calc(100%-32px)]">
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              role="status"
+              className="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700"
+            >
+              <div className="text-xs font-bold">{t.title}</div>
+              <div className="text-xs text-slate-300 mt-0.5">{t.body}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* A4 Print Sheet */}
+      <PrintSheet
+        pedidos={printData.pedidos}
+        titulo={printData.titulo}
+        emittedAt={printData.emittedAt}
+      />
+    </>
+  );
+}
