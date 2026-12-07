@@ -32,7 +32,7 @@ import { buildPedidoWritePayload } from './orderPayload';import { buildDelivered
 import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
-import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
+import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists'; import { getFactoryPrintTitle } from './factoryPrintTitle'; import { getFactoryPrintTitle } from './factoryPrintTitle';
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
 import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup'; import { formatMLivreConfirmationDay } from './formatMLivreConfirmationDay'; import { getNotificationTestMessage } from './notificationTestMessage';import { getDisplayedTotalWeightKg } from './displayedOrderWeightKg'; import { getMLivreReadyTotalWeightLabel } from './mlivreReadyTotalWeightLabel';import { getReadyOrderStatusLabel } from './readyOrderStatusLabel'; import { getNotificationPermissionLabel } from './notificationPermissionLabel'; import { getMLivreOrderHeading } from './mlivreOrderHeading'; import { getMLivreItemWeightLabel } from './mlivreItemWeightLabel'; import { getMLivreReadyItemMaterialLabel } from './mlivreReadyItemMaterialLabel';import { getMLivreReadyItemPackageLabel } from './mlivreReadyItemPackageLabel'; import { getMLivreReadyItemQuantityLabel } from './mlivreReadyItemQuantityLabel';
@@ -374,7 +374,7 @@ export default function App() {
       showError('Nenhum pedido em produção para imprimir.');
       return;
     }
-    const titulo = mLivre ? 'Pedidos em Produção · M.Livre' : 'Pedidos em Produção';
+    const titulo = getFactoryPrintTitle(mLivre);
     setPdfPreview(buildPdfPreviewData(lista, titulo, Date.now()));
   };
 
