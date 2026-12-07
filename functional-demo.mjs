@@ -1,6 +1,10 @@
 import { chromium } from 'playwright';
-import { initializeApp } from 'firebase-admin/app';
+import { initializeApp, deleteApp as deleteAdminApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
+import { initializeApp as initializeClient, deleteApp as deleteClientApp } from 'firebase/app';
+import { getAuth as getClientAuth, connectAuthEmulator, signInWithEmailAndPassword } from 'firebase/auth';
+import { getFirestore as getClientFirestore, connectFirestoreEmulator, doc, getDoc, updateDoc, terminate } from 'firebase/firestore';
 
 if (process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099') throw new Error('Auth emulator guard failed');
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080') throw new Error('Firestore emulator guard failed');
@@ -38,7 +42,7 @@ async function submitOrder({ client, mlivre = false }) {
     await page.locator('#entregaMLivreHora').fill('17:30');
     await page.getByRole('radio', { name: 'Pacote', exact: true }).click();
   } else await page.locator('#clienteBusca').fill(client);
-  await page.locator('#itemMedida').fill('10x20');
+  await page.locator('#itemMedida').fill(mlivre ? '17x29' : '10x20');
   if (!mlivre) await page.locator('#itemMaterial').fill('4,2');
   await page.locator('#itemQtd').fill('10');
   const addName = mlivre ? 'Adicionar pacote' : 'Adicionar';
@@ -46,7 +50,7 @@ async function submitOrder({ client, mlivre = false }) {
   await page.getByRole('button', { name: 'Lançar pedido', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Confirmar', exact: true }).click();
-  await page.getByText(mlivre ? 'M.LIVRE' : client, { exact: false }).first().waitFor({ timeout: 15000 });
+  await page.locator('article').filter({ hasText: mlivre ? '17x29' : client }).first().waitFor({ timeout: 15000 });
 }
 
 try {
@@ -72,10 +76,33 @@ try {
 
   await login('conference@example.test');
   await page.getByText('Conferência M.Livre · Somente leitura', { exact: true }).waitFor({ timeout: 15000 });
-  await page.getByText('M.LIVRE', { exact: false }).first().waitFor({ timeout: 15000 });
+  await page.locator('article').filter({ hasText: '17x29' }).first().waitFor({ timeout: 15000 });
   if (await page.getByRole('button', { name: 'Lançar pedido', exact: true }).count()) throw new Error('Conference user unexpectedly sees order-launch action');
+  const allOrders = await getAdminFirestore(admin).collection('pedidos').get();
+  const ml = allOrders.docs.find(d => d.data().mLivre === true && d.data().itens.some(i => i.medida === '17x29'));
+  const normal = allOrders.docs.find(d => d.data().cliente === client);
+  if (!ml || !normal) throw new Error('Could not find both emulated orders in Firestore');
+  const clientApp = initializeClient({ projectId: 'demo-order-flow', apiKey: 'demo-key', appId: '1:123:web:demo' }, 'permissions-check');
+  const clientAuth = getClientAuth(clientApp);
+  connectAuthEmulator(clientAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  const db = getClientFirestore(clientApp);
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  await signInWithEmailAndPassword(clientAuth, 'conference@example.test', password);
+  if (!(await getDoc(doc(db, 'pedidos', ml.id))).exists()) throw new Error('Conference cannot read M.Livre order');
+  for (const [description, attempt] of [
+    ['writing M.Livre', () => updateDoc(doc(db, 'pedidos', ml.id), { obs: 'UNAUTHORIZED' })],
+    ['reading a normal order', () => getDoc(doc(db, 'pedidos', normal.id))],
+  ]) {
+    let denied = false;
+    try { await attempt(); } catch (err) { if (err.code === 'permission-denied') denied = true; else throw err; }
+    if (!denied) throw new Error(`Conference unexpectedly succeeded at ${description}`);
+  }
   if (errors.length) throw new Error(`Browser runtime errors: ${errors.join(' | ')}`);
-  console.log('PASS: emulator-only login, launch normal order, factory item completion/order-ready, M.Livre launch, conference read-only access.');
+  await terminate(db);
+  await deleteClientApp(clientApp);
+  await getAdminFirestore(admin).terminate();
+  await deleteAdminApp(admin);
+  console.log('PASS: emulator-only login, launch normal order, factory item completion/order-ready, M.Livre launch and display, conference denied write and denied normal-order read.');
 } catch (error) {
   console.error('TEST FAILURE:', error);
   console.error('VISIBLE PAGE:', (await page.locator('body').innerText()).slice(0, 9000));
