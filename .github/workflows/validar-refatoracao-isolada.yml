@@ -30,7 +30,7 @@ jobs:
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
           # Overlay candidate is only compiled/tested in this no-deploy workflow.
-          cp refactor-App.tsx app/src/App.tsx && cp factoryItemUpdate.ts app/src/factoryItemUpdate.ts && python3 applyFactoryItemUpdate.py app/src/App.tsx
+          cp refactor-App.tsx app/src/App.tsx && cp factoryItemUpdate.ts app/src/factoryItemUpdate.ts
           cp orderPayload.ts app/src/orderPayload.ts
           cp orderProgress.ts app/src/orderProgress.ts
           cp mlivreLists.ts app/src/mlivreLists.ts
