@@ -1,6 +1,3 @@
-Source: Web Fetch
-URL: https://raw.githubusercontent.com/nandolisboa/controle-pedidos-estribos-/refactor/isolated-validation-baseline/.github/workflows/validar-refatoracao-isolada.yml
----
 name: Revisão isolada — validar sem publicar
 
 on:
