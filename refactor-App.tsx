@@ -26,9 +26,10 @@ import { ConfirmLaunchDialog, SimpleConfirmDialog } from './components/Dialogs';
 import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 
 import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos'; import { updateNoticePreferences } from './noticePreferences';
+import { buildFactoryItemUpdate } from './factoryItemUpdate';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';import { hasProductionItems } from './hasProductionItems';
-import { buildFactoryItemProgress } from './orderProgress'; import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts'; import { buildFactoryItemWeightMap } from './factoryItemWeightMap';
+import { countMLivreFactoryPending, deriveMLivreReadyUnseenGroups } from './mlivreFactoryAlerts';
 import { deriveMLivreOrderLists } from './mlivreLists';
 import { deriveOrderSectionVisibility } from './orderSectionVisibility'; import { deriveNormalOrderLists } from './normalOrderLists'; import { deriveAvailableClients } from './availableClients';
 import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, deriveProductionPrintList } from './printOrderLists';
@@ -508,12 +509,10 @@ export default function App() {
     async (pedidoId: string, itemIdx: number, pesoKg?: number) => {
       const pedido = findOrderById(pedidos, pedidoId);
       if (!pedido) return;
-      const nextProgress = buildFactoryItemProgress(pedido, itemIdx);
-      if (!nextProgress) return;
-      const { estribosProntos, retirarDePronto } = nextProgress;
+      const update = buildFactoryItemUpdate(pedido, itemIdx, pesoKg);
+      if (!update) return;
       try {
-        const pesoKgPorItem = buildFactoryItemWeightMap(pedido.pesoKgPorItem, pedido.mLivre, itemIdx, pesoKg);
-        await updateItemProgress(pedidoId, estribosProntos, retirarDePronto, pesoKgPorItem);
+        await updateItemProgress(pedidoId, update.estribosProntos, update.retirarDePronto, update.pesoKgPorItem);
       } catch (err) {
         console.error('Erro ao atualizar item:', err);
         showError('Não foi possível atualizar o item.');
