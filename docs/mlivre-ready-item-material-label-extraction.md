@@ -1,0 +1,5 @@
+# Rótulo de material dos itens prontos M.Livre
+
+`mlivreReadyItemMaterialLabel.ts` substitui somente a expressão inline que descreve o material em cada linha da lista de pedidos prontos M.Livre. Mantém a ramificação de outros materiais (detalhes de `infoTelaDoItem`, depois código/bitola, depois material e `—`) e, para os demais itens, conserva `{material || '—'} mm`. O helper recebe a consulta de detalhes como callback para preservar a precedência, os resultados interpolados e o número das chamadas da expressão anterior. Não altera a busca dos dados, o restante do JSX, a formatação visual, persistência nem I/O.
+
+`mlivreReadyItemMaterialLabel.test.ts` compara com a expressão inline anterior usando fixtures sintéticas para detalhes existentes/ausentes, campos vazios e material normal; também verifica que a ramificação com detalhes mantém três consultas, como antes. O workflow `validar-refatoracao-isolada.yml` copia o helper e o teste apenas para o overlay do ZIP, executa o teste e remove o arquivo de teste antes do lint/tipos/build. Não houve validação autenticada ou acesso ao Firebase real.
