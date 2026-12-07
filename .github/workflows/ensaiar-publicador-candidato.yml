@@ -96,5 +96,5 @@ jobs:
       - name: Testar permissões no projeto demo
         working-directory: app
         run: |
-          printf '{"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          printf '{"firestore":{"rules":"approval-firestore.rules"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
           npx firebase-tools emulators:exec --project demo-approval-flow --only firestore 'node --test approval-security.test.mjs'
