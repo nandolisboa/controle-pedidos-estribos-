@@ -1088,7 +1088,7 @@ export default function App() {
                                         <tr key={p.id} className="align-top text-slate-800 hover:bg-slate-50/70">
                                           <td className="px-3 py-3 min-w-[150px]">
                                             <div className="font-bold text-slate-900">{getMLivreOrderHeading(p.numeroPedido, p.cliente)}</div>
-                                            {clienteLabel !== undefined && <div className="mt-0.5 text-xs text-slate-600">{clienteLabel}</div>}
+                                            {clienteLabel && <div className="mt-0.5 text-xs text-slate-600">{clienteLabel}</div>}
                                             <div className="mt-1 text-xs text-emerald-700">{getReadyOrderStatusLabel(p.prontoEm, fmtDataHora)}</div>
                                           </td>
                                           <td className="px-3 py-3 min-w-[230px]">

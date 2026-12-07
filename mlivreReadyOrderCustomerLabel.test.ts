@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { getMLivreReadyOrderCustomerLabel } from './src/mlivreReadyOrderCustomerLabel';
 
 const previousInline = (numeroPedido: string | undefined, cliente: string) =>
-  numeroPedido ? cliente || 'M.LIVRE' : undefined;
+  numeroPedido && (cliente || 'M.LIVRE');
 
 describe('getMLivreReadyOrderCustomerLabel', () => {
   it('preserves the synthetic customer subtitle for numbered and unnumbered ready orders', () => {
