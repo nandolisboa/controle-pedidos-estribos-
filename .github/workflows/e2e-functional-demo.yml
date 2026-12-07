@@ -1,9 +1,11 @@
-name: Teste funcional isolado (emuladores)
+name: Teste funcional do pacote candidato (emuladores)
 
 on:
   push:
-    branches: [candidata/refatoracao-limpa]
+    branches: [preparacao/pacote-refatoracao]
     paths:
+      - 'controle-pedidos-fabrica-ordem-candidato.zip'
+      - 'CANDIDATA-PACOTE.sha256'
       - 'functional-demo.mjs'
       - 'prepare-functional-demo.py'
       - 'run-functional-demo.sh'
@@ -15,7 +17,7 @@ permissions:
 
 jobs:
   functional-demo:
-    name: Login e fluxos em Auth/Firestore demo
+    name: Login e fluxos do pacote em Auth/Firestore demo
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,15 +29,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
-      - name: Conferir integridade e preparar app temporário
+      - name: Conferir hash e preparar pacote temporário
         run: |
-          echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          sha256sum -c CANDIDATA-PACOTE.sha256
           mkdir app
-          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d app
-          cp refactor-App.tsx app/src/App.tsx
-          for f in appendToastNotice availableClients cachedClientPolicy deliveredOrderCache deliveredOrderFromWrite displayedOrderWeightKg factoryItemUpdate factoryItemWeightKey factoryItemWeightMap factoryPrintTitle formatMLivreConfirmationDay hasProductionItems indexedItemOrder itemWeightTotal mergeDeliveredOrders mlivreFactoryAlerts mlivreItemWeightLabel mlivreLists mlivreOrderHeading mlivreReadyDeletion mlivreReadyItemMaterialLabel mlivreReadyItemPackageLabel mlivreReadyItemQuantityLabel mlivreReadyOrderCustomerLabel mlivreReadyTimestampWarning mlivreReadyTotalWeightLabel normalOrderLists noticePreferences notificationPermissionLabel notificationTestMessage onlineStatusSubscription orderEditorSelection orderEditorTab orderListenerSubscription orderLookup orderPayload orderProgress orderReadiness orderSectionVisibility printOrderLists readyOrderStatusLabel readyTimeLabel removeToastNotice roleStartTab shouldLoadDeliveredOrders shouldRenderOrderForm shouldShowBrowserNotification; do cp "$f.ts" app/src/; done
-          cp approval-firestore.rules app/approval-firestore.rules
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
+          # Same visual transform as the publisher; functional source is the ZIP itself.
           python3 visual_fabrica_azul.py app
+          cp approval-firestore.rules app/approval-firestore.rules
           python3 prepare-functional-demo.py
       - name: Instalar dependências e Chromium
         working-directory: app
@@ -43,6 +44,6 @@ jobs:
           bun install --frozen-lockfile
           npm install --no-save --no-package-lock --legacy-peer-deps firebase-tools firebase-admin playwright
           npx playwright install --with-deps chromium
-      - name: Executar cenários com autenticação e Firestore somente emuladores
+      - name: Executar cenários autenticados só nos emuladores
         working-directory: app
         run: npx firebase-tools emulators:exec --project demo-order-flow --config firebase.json --only auth,firestore 'bash ../run-functional-demo.sh'
