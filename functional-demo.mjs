@@ -34,8 +34,10 @@ async function submitOrder({ client, mlivre = false }) {
   const now = new Date();
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   await page.locator('#dataEntradaPedido').fill(date);
-  if (mlivre) await page.locator('#entregaMLivreHora').fill('17:30');
-  else await page.locator('#clienteBusca').fill(client);
+  if (mlivre) {
+    await page.locator('#entregaMLivreHora').fill('17:30');
+    await page.getByRole('radio', { name: 'Pacote', exact: true }).click();
+  } else await page.locator('#clienteBusca').fill(client);
   await page.locator('#itemMedida').fill('10x20');
   if (!mlivre) await page.locator('#itemMaterial').fill('4,2');
   await page.locator('#itemQtd').fill('10');
