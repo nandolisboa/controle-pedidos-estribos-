@@ -25,7 +25,7 @@ import { FactoryView } from './components/FactoryView';
 import { ConfirmLaunchDialog, SimpleConfirmDialog } from './components/Dialogs';
 import { PdfPreviewModal, PrintSheet } from './components/PrintSheet';
 
-import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos'; import { updateNoticePreferences } from './noticePreferences';
+import { AVISOS_KEY, type AvisosConfig, lerAvisos, prepararSom, tocarSom, exibirAvisoNavegador, resumoAviso } from './avisos'; import { updateNoticePreferences } from './noticePreferences'; import { subscribeToOnlineStatus } from './onlineStatusSubscription';
 import { buildFactoryItemUpdate } from './factoryItemUpdate';
 import { readCachedClientes, writeCachedClientes } from './cacheClientes';
 import { buildPedidoWritePayload } from './orderPayload';import { buildDeliveredOrderFromWrite } from './deliveredOrderFromWrite';import { hasProductionItems } from './hasProductionItems';
@@ -152,17 +152,7 @@ export default function App() {
     toastTimersRef.current.add(timerId);
   }, []);
 
-  // Network connectivity listener
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
+  useEffect(() => subscribeToOnlineStatus(window, setIsOnline), []);
 
   // Auth listener
   useEffect(() => {
