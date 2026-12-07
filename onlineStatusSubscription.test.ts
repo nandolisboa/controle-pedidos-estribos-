@@ -3,15 +3,21 @@ import { subscribeToOnlineStatus } from './onlineStatusSubscription';
 
 describe('subscribeToOnlineStatus', () => {
   test('forwards online/offline changes and removes both listeners once', () => {
-    const target = new EventTarget();
+    const listeners = new Map<string, () => void>();
+    const target = {
+      addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+      removeEventListener: (type: string, listener: () => void) => {
+        if (listeners.get(type) === listener) listeners.delete(type);
+      },
+    } as unknown as Window;
     const received: boolean[] = [];
-    const unsubscribe = subscribeToOnlineStatus(target as Window, (online) => received.push(online));
+    const unsubscribe = subscribeToOnlineStatus(target, (online) => received.push(online));
 
-    target.dispatchEvent(new Event('online'));
-    target.dispatchEvent(new Event('offline'));
+    listeners.get('online')?.();
+    listeners.get('offline')?.();
     unsubscribe();
     unsubscribe();
-    target.dispatchEvent(new Event('online'));
+    listeners.get('online')?.();
 
     expect(received).toEqual([true, false]);
   });
