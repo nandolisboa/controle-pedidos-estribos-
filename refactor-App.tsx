@@ -36,6 +36,7 @@ import { buildPdfPreviewData, deriveGeneralPrintList, deriveMLivrePrintList, der
 import { mergeDeliveredOrders } from './mergeDeliveredOrders';
 import { canConfirmOrderReady } from './orderReadiness'; import { deriveMLivreReadyDeletionIds, countMLivreReadyOrdersForDay } from './mlivreReadyDeletion';
 import { prependDeliveredOrder, removeDeliveredOrdersById, replaceDeliveredOrderById } from './deliveredOrderCache';import { shouldAddCachedClient, addCachedClientIfEligible } from './cachedClientPolicy'; import { sumItemWeightsKg } from './itemWeightTotal'; import { shouldLoadDeliveredOrders } from './shouldLoadDeliveredOrders';import { shouldShowBrowserNotification } from './shouldShowBrowserNotification'; import { appendToastNotice } from './appendToastNotice';import { roleStartTab } from './roleStartTab';import { shouldRenderOrderForm } from './shouldRenderOrderForm'; import { getOrderEditorTab } from './orderEditorTab'; import { selectOrderEditorSources } from './orderEditorSelection'; import { sortIndexedItems } from './indexedItemOrder'; import { removeToastNotice } from './removeToastNotice'; import { findOrderById } from './orderLookup'; import { formatMLivreConfirmationDay } from './formatMLivreConfirmationDay'; import { getNotificationTestMessage } from './notificationTestMessage';import { getDisplayedTotalWeightKg } from './displayedOrderWeightKg'; import { getMLivreReadyTotalWeightLabel } from './mlivreReadyTotalWeightLabel';import { getReadyOrderStatusLabel } from './readyOrderStatusLabel'; import { getNotificationPermissionLabel } from './notificationPermissionLabel'; import { getMLivreOrderHeading } from './mlivreOrderHeading'; import { getMLivreItemWeightLabel } from './mlivreItemWeightLabel'; import { getMLivreReadyItemMaterialLabel } from './mlivreReadyItemMaterialLabel';import { getMLivreReadyItemPackageLabel } from './mlivreReadyItemPackageLabel'; import { getMLivreReadyItemQuantityLabel } from './mlivreReadyItemQuantityLabel'; import { getMLivreReadyOrderCustomerLabel } from './mlivreReadyOrderCustomerLabel';
+import { hasLegacyReadyOrdersWithoutCompletionTime } from './mlivreReadyTimestampWarning';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -1068,7 +1069,7 @@ export default function App() {
                               >
                                 <X className="w-4 h-4" />
                               </button>}
-                              {pedidosDoDia.some((p) => !(Number(p.prontoEm) > 0)) && <p className="px-3 py-2 text-xs text-slate-500">Pedidos antigos sem data de conclusão aparecem na data de entrada.</p>}
+                              {hasLegacyReadyOrdersWithoutCompletionTime(pedidosDoDia) && <p className="px-3 py-2 text-xs text-slate-500">Pedidos antigos sem data de conclusão aparecem na data de entrada.</p>}
                               <div className="overflow-x-auto border-t border-slate-200">
                                 <table className="w-full min-w-[760px] border-collapse text-sm">
                                   <thead className="bg-white">
