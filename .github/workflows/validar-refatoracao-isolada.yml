@@ -57,7 +57,7 @@ jobs:
         run: bun test displayedOrderWeightKg.test.ts factoryItemUpdate.test.ts readyOrderStatusLabel.test.ts
       - name: Caracterizar aviso de pedido M.Livre sem data de conclusão
         working-directory: app
-        run: bun test mlivreReadyTimestampWarning.test.ts
+        run: bun test ./mlivreReadyTimestampWarning.test.ts
       - name: Verificar tipos e build de produção sem publicar
         working-directory: app
         run: |
