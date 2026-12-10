@@ -7,10 +7,13 @@ on:
       - '.github/workflows/publicar-visual-fabrica-mlivre-azul.yml'
       - 'controle-pedidos-fabrica-ordem-candidato.zip'
       - 'CANDIDATA-PACOTE.sha256'
+      - 'CANDIDATA-PACOTE.sha256'
       - 'prepare-functional-demo.py'
       - 'functional-demo.mjs'
       - 'run-functional-demo.sh'
       - 'visual_fabrica_azul.py'
+      - 'tema_natalino.py'
+      - 'test_tema_natalino.py'
       - 'approval-firestore.rules'
       - 'approval-security.test.mjs'
   workflow_dispatch:
@@ -36,6 +39,8 @@ jobs:
           bun-version: '1.4.5'
       - name: Testar transformador visual
         run: python3 -m unittest -v test_visual_fabrica_azul.py
+      - name: Testar transformação do tema natalino temporário
+        run: PYTHONPATH=. python3 -m unittest -v test_tema_natalino.py
       - name: Conferir ZIPs e arquivos de publicação
         run: |
           echo '73ca16b6f97b8f457bdfbc89dd021fa7d62565228ad1fc3ce84496b48d0e4b3a  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
@@ -49,6 +54,7 @@ jobs:
           unzip -q controle-pedidos-fabrica-ordem-v1.zip -d baseline
           cmp app/src/types.ts baseline/src/types.ts
           python3 visual_fabrica_azul.py app
+          python3 tema_natalino.py app
           python3 - <<'PY'
           from pathlib import Path
           source = Path('app/src/components/FactoryView.tsx').read_text()
@@ -132,6 +138,7 @@ jobs:
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
           python3 visual_fabrica_azul.py app
+          python3 tema_natalino.py app
           cp approval-firestore.rules app/approval-firestore.rules
           python3 prepare-functional-demo.py
       - name: Instalar dependências e Chromium

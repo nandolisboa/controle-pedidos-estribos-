@@ -1,20 +1,19 @@
 # Controle de Pedidos — Arames Brasil
 
+## Tema natalino temporário
+
+A partir de 10/12/2026, o tema natalino é aplicado como uma camada estritamente visual sobre as telas autenticadas do sistema: cores, detalhes decorativos, bordas e realces de foco. Não altera fluxos, dados, Firebase, regras de acesso, fórmulas nem conteúdo dos pedidos.
+
+A volta ao tema anterior está agendada para 22/12/2026 às 09:00 (horário de Brasília). A reversão automática deve reverter somente o commit `Apply temporary Christmas theme (revert 2026-12-22)`; não deve resetar a branch nem tocar em mudanças posteriores.
+
+`tema_natalino.py` valida o ponto de aplicação e adiciona a classe visual ao contêiner autenticado; o CSS acrescentado está marcado `TEMPORARY CHRISTMAS THEME`. Testes unitários verificam aplicação, duplicidade e proteção contra fonte divergente. O workflow oficial executa os testes, compila a aplicação, roda as validações de segurança e publica no GitHub Pages.
+
 ## Como esta versão é montada
 
-O código-fonte usado para gerar o site está em `controle-pedidos-fabrica-ordem-v1.zip`. O publicador oficial confere o SHA-256 do pacote, extrai os arquivos, aplica o visual azul da Fábrica M.Livre e verifica a ordem das filas. Depois instala as dependências, verifica os tipos, compila e executa testes de autorização num emulador Firestore isolado. Apenas depois dessas etapas publica no GitHub Pages.
+O código-fonte usado para gerar o site está em `controle-pedidos-fabrica-ordem-candidato.zip`. O publicador oficial confere o SHA-256 do pacote, extrai os arquivos, aplica o visual azul da Fábrica M.Livre, valida a ordem das filas e aplica a camada temporária de Natal. Depois instala dependências, verifica tipos, compila e executa os testes de segurança em emulador Firestore isolado.
 
-O script `visual_fabrica_azul.py` contém o ajuste visual de forma legível. Ele exige os trechos exatos da versão prevista e interrompe o processo se eles forem diferentes. Não altera regras, dados ou configuração do Firebase.
+## Cuidados
 
-## Testes sem publicação
-
-`python3 -m unittest test_visual_fabrica_azul.py` testa o ajuste isoladamente. O fluxo `validar-melhoria.yml` também extrai o pacote, aplica o ajuste, valida os tipos e compila em ambiente de teste; não tem etapa de deploy nem acesso aos dados reais.
-
-## Cuidados antes de qualquer publicação
-
-- Manter cópia da versão original e comparar as alterações.
-- Não alterar credenciais, regras do Firebase ou dados de pedidos sem revisão específica.
-- Alterações em `main` que afetem o publicador oficial podem disparar a publicação. Revisar e obter autorização antes de integrá-las.
-- Compilação e testes automatizados não substituem teste funcional autenticado dos fluxos de pedidos, fábrica e conferência.
-
-A fonte de `src/App.tsx` mantém o fluxo principal; `src/avisos.ts` concentra as notificações e `src/cacheClientes.ts`, o cache local de clientes. Os testes `regras_pedidos.test.ts` usam somente dados fictícios para verificar pacotes, ordenação e status, sem acesso ao Firebase.
+- Não alterar credenciais, regras do Firebase nem dados de pedidos nesta mudança visual.
+- Compilação e testes automatizados não substituem teste funcional autenticado com pedidos reais.
+- A reversão agendada deve ser limitada ao tema natalino, preservando commits posteriores.
