@@ -1,0 +1,48 @@
+name: Validar lista única de prontos sem publicar
+on:
+  push:
+    branches: ['teste/prontos-lista-unica-2026-12-10']
+    paths: ['pedidos-prontos-teste.zip', 'prontos-chegada.test.ts', '.github/workflows/validar-prontos-lista.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Conferir origem e alteração isolada
+        run: |
+          echo 'c2eb0ed512fb54b12e4984dfeea005e9813af81681917efcee703cc8e6fe03c5  pedidos-prontos-teste.zip' | sha256sum -c
+          mkdir app base
+          unzip -q pedidos-prontos-teste.zip -d app
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d base
+          python3 - <<'PY'
+          from pathlib import Path
+          a,b=Path('app'),Path('base')
+          aa={str(x.relative_to(a)) for x in a.rglob('*') if x.is_file()}
+          bb={str(x.relative_to(b)) for x in b.rglob('*') if x.is_file()}
+          assert aa==bb
+          diff=[x for x in aa if (a/x).read_bytes()!=(b/x).read_bytes()]
+          print('Arquivos diferentes:',diff)
+          assert diff==['src/components/FactoryView.tsx']
+          PY
+          python3 visual_fabrica_azul.py app
+      - name: Instalar e validar tipos
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          bun run lint
+      - name: Testar ordenação e renderização
+        working-directory: app
+        run: |
+          cp ../prontos-chegada.test.ts .
+          bun test prontos-chegada.test.ts
+          rm prontos-chegada.test.ts
+      - name: Compilar sem publicar
+        working-directory: app
+        run: bun run build --base /controle-pedidos-estribos-/
