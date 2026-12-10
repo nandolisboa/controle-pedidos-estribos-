@@ -73,3 +73,24 @@ test('boss isolation, correction/resubmit and atomic approval start at Esperando
   assert.equal(factoryOrder.temEstribo, true);
   assert.equal((await getDoc(reqRefBoss)).data().status, 'aprovado');
 });
+
+
+test('only requester can cancel pending or correction, not after approval', async () => {
+  await env.clearFirestore();
+  const bossDb = env.authenticatedContext(BOSS).firestore();
+  const otherDb = env.authenticatedContext('another-user').firestore();
+  const launchDb = env.authenticatedContext(LAUNCH).firestore();
+  const ref = doc(bossDb, 'pedidosSolicitados', 'cancel-test');
+  await assertSucceeds(setDoc(ref, requestFor('cancel-test')));
+  await assertFails(updateDoc(doc(otherDb, 'pedidosSolicitados', 'cancel-test'), {status:'cancelado', updatedAt:2}));
+  await assertFails(updateDoc(ref, {status:'cancelado', updatedAt:2, pedido:{...ORDER, cliente:'changed'}}));
+  await assertSucceeds(updateDoc(ref, {status:'cancelado', updatedAt:2}));
+  await assertFails(updateDoc(doc(launchDb, 'pedidosSolicitados', 'cancel-test'), {status:'correcao', reviewerUid:LAUNCH, reviewedAt:3, correctionNote:'x'}));
+  await assertFails(updateDoc(ref, {status:'pendente', updatedAt:3}));
+  const second = doc(bossDb, 'pedidosSolicitados', 'correction-test');
+  await assertSucceeds(setDoc(second, requestFor('correction-test')));
+  await assertSucceeds(updateDoc(doc(launchDb, 'pedidosSolicitados', 'correction-test'), {status:'correcao', reviewerUid:LAUNCH, reviewedAt:2, correctionNote:'corrigir'}));
+  await assertSucceeds(updateDoc(second, {status:'cancelado', updatedAt:3}));
+  await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'pedidosSolicitados', 'already-approved'), {...requestFor('already-approved'), status:'aprovado'}));
+  await assertFails(updateDoc(doc(bossDb, 'pedidosSolicitados', 'already-approved'), {status:'cancelado', updatedAt:4}));
+});
