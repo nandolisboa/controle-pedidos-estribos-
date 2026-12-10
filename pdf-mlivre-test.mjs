@@ -12,7 +12,7 @@ try {
  await page.getByRole('button',{name:'PDF pedidos prontos'}).click();
  const dialog=page.getByRole('dialog',{name:'Prévia do PDF: Pedidos Prontos · M.Livre'});
  await dialog.waitFor();
- const text=await dialog.innerText();
+ const text=(await dialog.innerText()).replace(/\s+/g, ' '); console.log('Conteúdo da prévia:', text);
  for (const word of ['FICTICIO PRONTO DIA 8','FICTICIO PRONTO DIA 9','12,50 kg','10 x 20','Prontos em 08/12/2026','Prontos em 09/12/2026']) assert.ok(text.includes(word),word);
  for (const word of ['FICTICIO EM PRODUCAO','FICTICIO ENTREGUE','FICTICIO NAO MLIVRE']) assert.ok(!text.includes(word),word);
  assert.ok(text.indexOf('FICTICIO PRONTO DIA 9') < text.indexOf('FICTICIO PRONTO DIA 8'));
