@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build:
     name: Hash, visual azul, ordem, tipos e build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +81,7 @@ jobs:
 
   security-tests:
     name: Regras Firestore no emulador isolado
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -113,7 +113,7 @@ jobs:
 
   functional-demo:
     name: Fluxos autenticados em Auth e Firestore demo
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -147,7 +147,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: [build, security-tests, functional-demo]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
