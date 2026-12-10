@@ -1,0 +1,57 @@
+name: Validar PDF de prontos M.Livre sem publicar
+on:
+  push:
+    branches: ['teste/pdf-mlivre-prontos-2026-12-10']
+    paths: ['pdf-mlivre-candidato.zip', 'pdf-mlivre-fixture.tsx', 'pdf-mlivre-test.mjs', '.github/workflows/validar-pdf-mlivre.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Conferir integridade e escopo
+        run: |
+          echo '73ca16b6f97b8f457bdfbc89dd021fa7d62565228ad1fc3ce84496b48d0e4b3a  pdf-mlivre-candidato.zip' | sha256sum -c
+          echo 'c2eb0ed512fb54b12e4984dfeea005e9813af81681917efcee703cc8e6fe03c5  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          mkdir app base
+          unzip -q pdf-mlivre-candidato.zip -d app
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d base
+          python3 - <<'PY'
+          from pathlib import Path
+          a,b=Path('app'),Path('base')
+          aa={str(x.relative_to(a)) for x in a.rglob('*') if x.is_file()}
+          bb={str(x.relative_to(b)) for x in b.rglob('*') if x.is_file()}
+          assert aa==bb
+          diff=sorted(x for x in aa if (a/x).read_bytes()!=(b/x).read_bytes())
+          print('Arquivos alterados:',diff)
+          assert diff==['src/App.tsx','src/components/FactoryView.tsx']
+          PY
+          python3 visual_fabrica_azul.py app
+      - name: Tipos, testes anteriores e build
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          bun run lint
+          cp ../prontos-chegada.test.ts .
+          bun test prontos-chegada.test.ts
+          rm prontos-chegada.test.ts
+          bun run build --base /controle-pedidos-estribos-/
+      - name: Preparar teste do navegador
+        working-directory: app
+        run: |
+          npm install --no-save --no-package-lock --legacy-peer-deps playwright
+          npx playwright install --with-deps chromium
+          cp ../pdf-mlivre-fixture.tsx ../pdf-mlivre-test.mjs .
+          printf '<!doctype html><html><body><div id="root"></div><script type="module" src="/pdf-mlivre-fixture.tsx"></script></body></html>' > pdf-fixture.html
+      - name: Testar botão, prévia e PDF fictício sem publicar
+        working-directory: app
+        run: |
+          bun run dev > /tmp/vite.log 2>&1 &
+          for n in $(seq 1 30); do curl -sf http://127.0.0.1:3000/pdf-fixture.html >/dev/null && break; sleep 1; done
+          node pdf-mlivre-test.mjs
