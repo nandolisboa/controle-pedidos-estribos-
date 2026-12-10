@@ -1,0 +1,72 @@
+name: Testar cancelamento isolado
+on:
+  push:
+    branches: [teste/cancelamento-solicitacao]
+    paths: ['controle-pedidos-cancelamento.zip', 'approval-firestore.rules', 'approval-security.test.mjs', '.github/workflows/validar-cancelamento.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: |
+          echo '5c289f8cee5379f468e0b1be6d9f38056ea52b1e2d5cde07414320c73d021afc  controle-pedidos-cancelamento.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-cancelamento.zip -d app
+          python3 visual_fabrica_azul.py app
+      - working-directory: app
+        run: bun install --frozen-lockfile && bun run lint && bun run build --base /controle-pedidos-estribos-/
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: |
+          echo '5c289f8cee5379f468e0b1be6d9f38056ea52b1e2d5cde07414320c73d021afc  controle-pedidos-cancelamento.zip' | sha256sum -c
+          echo '3df898ef5d5298a593f9c153d44f83025ddd692d9aa032e6be2413184b785c8f  approval-firestore.rules' | sha256sum -c
+          echo 'b54f8a559fbe361a407d82956ef1afd2d52a1b7558876bc602214585d06d6cf0  approval-security.test.mjs' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-cancelamento.zip -d app
+          cp approval-firestore.rules approval-security.test.mjs app/
+      - working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --no-package-lock --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
+          printf '{"firestore":{"rules":"approval-firestore.rules"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          npx firebase-tools emulators:exec --project demo-approval-flow --only firestore 'node --test approval-security.test.mjs'
+  functional:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: |
+          echo '5c289f8cee5379f468e0b1be6d9f38056ea52b1e2d5cde07414320c73d021afc  controle-pedidos-cancelamento.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-cancelamento.zip -d app
+          python3 visual_fabrica_azul.py app
+          cp approval-firestore.rules app/approval-firestore.rules
+          python3 prepare-functional-demo.py
+      - working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --no-package-lock --legacy-peer-deps firebase-tools firebase-admin playwright
+          npx playwright install --with-deps chromium
+      - working-directory: app
+        run: npx firebase-tools emulators:exec --project demo-order-flow --config firebase.json --only auth,firestore 'bash ../run-functional-demo.sh'
