@@ -38,7 +38,7 @@ jobs:
         run: python3 -m unittest -v test_visual_fabrica_azul.py
       - name: Conferir ZIPs e arquivos de publicação
         run: |
-          echo '5c289f8cee5379f468e0b1be6d9f38056ea52b1e2d5cde07414320c73d021afc  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'c2eb0ed512fb54b12e4984dfeea005e9813af81681917efcee703cc8e6fe03c5  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
@@ -56,7 +56,7 @@ jobs:
           ui = source[start:]
           labels = ['            Produzindo' + chr(10), '            Esperando' + chr(10), '            Prontos' + chr(10)]
           assert [ui.index(x) for x in labels] == sorted(ui.index(x) for x in labels)
-          assert 'produzindo.map' in ui and 'esperados.map' in ui and 'prontosPorDia.map' in ui
+          assert 'produzindo.map' in ui and 'esperados.map' in ui and 'prontosPorDia.map' in ui and 'prontosPorChegada.map' in ui
           assert 'const pedidosEmProducao = [...produzindo, ...esperados];' in source
           PY
       - name: Instalar dependências congeladas
@@ -65,6 +65,12 @@ jobs:
       - name: Verificar tipos
         working-directory: app
         run: bun run lint
+      - name: Testar lista única com dados fictícios
+        working-directory: app
+        run: |
+          cp ../prontos-chegada.test.ts .
+          bun test prontos-chegada.test.ts
+          rm prontos-chegada.test.ts
       - name: Compilar como no publicador oficial
         working-directory: app
         run: bun run build --base /controle-pedidos-estribos-/
@@ -88,7 +94,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hashes e preparar ambiente
         run: |
-          echo '5c289f8cee5379f468e0b1be6d9f38056ea52b1e2d5cde07414320c73d021afc  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'c2eb0ed512fb54b12e4984dfeea005e9813af81681917efcee703cc8e6fe03c5  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           echo '3df898ef5d5298a593f9c153d44f83025ddd692d9aa032e6be2413184b785c8f  approval-firestore.rules' | sha256sum -c
           echo 'b54f8a559fbe361a407d82956ef1afd2d52a1b7558876bc602214585d06d6cf0  approval-security.test.mjs' | sha256sum -c
           mkdir app
@@ -120,7 +126,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hash e preparar pacote temporário
         run: |
-          echo '5c289f8cee5379f468e0b1be6d9f38056ea52b1e2d5cde07414320c73d021afc  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'c2eb0ed512fb54b12e4984dfeea005e9813af81681917efcee703cc8e6fe03c5  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
           mkdir app
