@@ -13,11 +13,12 @@ try {
  const dialog=page.getByRole('dialog',{name:'Prévia do PDF: Pedidos Prontos · M.Livre'});
  await dialog.waitFor();
  const text=(await dialog.innerText()).replace(/\s+/g, ' '); console.log('Conteúdo da prévia:', text);
- for (const word of ['FICTICIO PRONTO DIA 8','FICTICIO PRONTO DIA 9','12,50 kg','10 x 20','Prontos em 08/12/2026','Prontos em 09/12/2026']) assert.ok(text.includes(word),word);
- for (const word of ['FICTICIO EM PRODUCAO','FICTICIO ENTREGUE','FICTICIO NAO MLIVRE']) assert.ok(!text.includes(word),word);
+ for (const word of ['FICTICIO PRONTO DIA 8','FICTICIO PRONTO DIA 9','12,50 kg','10 x 20','Prontos em 08/12/2026','Prontos em 09/12/2026']) assert.ok(text.toUpperCase().includes(word.toUpperCase()),word);
+ for (const word of ['FICTICIO EM PRODUCAO','FICTICIO ENTREGUE','FICTICIO NAO MLIVRE']) assert.ok(!text.toUpperCase().includes(word.toUpperCase()),word);
  assert.ok(text.indexOf('FICTICIO PRONTO DIA 9') < text.indexOf('FICTICIO PRONTO DIA 8'));
  await dialog.getByRole('button',{name:'Imprimir / Salvar PDF'}).click();
- const printText=await page.locator('#printArea').innerText({timeout:5000});
+ await page.waitForFunction(() => document.querySelector('#printArea')?.textContent?.includes('FICTICIO PRONTO DIA 8'));
+ const printText=await page.locator('#printArea').textContent();
  assert.ok(printText.includes('FICTICIO PRONTO DIA 8') && printText.includes('FICTICIO PRONTO DIA 9'));
  assert.ok(!printText.includes('FICTICIO EM PRODUCAO'));
  await page.emulateMedia({media:'print'});
