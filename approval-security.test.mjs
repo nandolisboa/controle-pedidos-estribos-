@@ -86,6 +86,13 @@ test('only requester can cancel pending or correction, not after approval', asyn
   await assertFails(updateDoc(ref, {status:'cancelado', updatedAt:2, pedido:{...ORDER, cliente:'changed'}}));
   await assertSucceeds(updateDoc(ref, {status:'cancelado', updatedAt:2}));
   await assertFails(updateDoc(doc(launchDb, 'pedidosSolicitados', 'cancel-test'), {status:'correcao', reviewerUid:LAUNCH, reviewedAt:3, correctionNote:'x'}));
+  const staleApproval = writeBatch(launchDb);
+  staleApproval.update(doc(launchDb, 'pedidosSolicitados', 'cancel-test'), {status:'aprovado', reviewerUid:LAUNCH, reviewedAt:3, correctionNote:''});
+  staleApproval.set(doc(launchDb, 'pedidos', 'cancel-test'), ORDER);
+  staleApproval.set(doc(launchDb, 'fabricaPedidos', 'cancel-test'), MIRROR);
+  await assertFails(staleApproval.commit());
+  assert.equal((await getDoc(doc(launchDb, 'pedidos', 'cancel-test'))).exists(), false);
+  assert.equal((await getDoc(doc(launchDb, 'fabricaPedidos', 'cancel-test'))).exists(), false);
   await assertFails(updateDoc(ref, {status:'pendente', updatedAt:3}));
   const second = doc(bossDb, 'pedidosSolicitados', 'correction-test');
   await assertSucceeds(setDoc(second, requestFor('correction-test')));
