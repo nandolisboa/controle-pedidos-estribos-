@@ -32,7 +32,6 @@ jobs:
           assert diff==['src/components/FactoryView.tsx']
           PY
           python3 visual_fabrica_azul.py app
-          cp prontos-chegada.test.ts app/
       - name: Instalar e validar tipos
         working-directory: app
         run: |
@@ -40,7 +39,10 @@ jobs:
           bun run lint
       - name: Testar ordenação e renderização
         working-directory: app
-        run: bun test prontos-chegada.test.ts
+        run: |
+          cp ../prontos-chegada.test.ts .
+          bun test prontos-chegada.test.ts
+          rm prontos-chegada.test.ts
       - name: Compilar sem publicar
         working-directory: app
         run: bun run build --base /controle-pedidos-estribos-/
