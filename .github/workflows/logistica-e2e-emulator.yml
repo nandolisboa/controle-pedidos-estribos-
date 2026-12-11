@@ -1,0 +1,68 @@
+name: Logistics emulator browser E2E
+on:
+  push:
+    branches: [validacao/logistica-2026-12-11]
+    paths: ['.github/workflows/logistica-e2e-emulator.yml', 'controle-pedidos-logistica-candidato-revisado.zip']
+permissions:
+  contents: read
+jobs:
+  emulator-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Extract isolated candidate, check hash, install
+        run: |
+          echo 'e0385df5d79040f094217446b9e3bf7742a087333f585dd5f049f1e79899eff4  controle-pedidos-logistica-candidato-revisado.zip' | sha256sum -c
+          python3 -c "import zipfile; zipfile.ZipFile('controle-pedidos-logistica-candidato-revisado.zip').extractall('extracted')"
+          mv extracted/controle-pedidos-logistica-github app
+          cp approval-firestore.rules app/approval-firestore.rules
+          cd app && bun install --frozen-lockfile
+          npm install --no-save --no-package-lock --legacy-peer-deps firebase-tools firebase-admin playwright
+          npx playwright install --with-deps chromium
+      - name: Configure demo endpoints and exact scoped customer rule
+        working-directory: app
+        run: |
+          python3 ../prepare-functional-demo.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('demo.rules'); s=p.read_text(); marker='\n    match /pedidosSolicitados/{requestId} {'
+          assert marker in s
+          block='''\n    match /clientesCadastro/{clienteId} {\n      allow read: if lancamento();\n      allow create, update: if lancamento() && request.resource.data.keys().hasOnly(['nome','regiao','updatedAt']) && request.resource.data.nome is string && request.resource.data.regiao is string && request.resource.data.updatedAt is int;\n      allow delete: if false;\n    }\n'''
+          p.write_text(s.replace(marker,block+marker,1))
+          f=Path('src/firebase.ts').read_text(); assert 'projectId: \'demo-order-flow\'' in f and '127.0.0.1:9099' in f and "127.0.0.1', 8080" in f and 'lancamento-952ad' not in f
+          PY
+      - name: Authenticated browser journey, local emulators only
+        working-directory: app
+        run: |
+          cat > e2e.mjs <<'JS'
+          import { chromium } from 'playwright';
+          import { initializeApp, deleteApp } from 'firebase-admin/app';
+          import { getAuth } from 'firebase-admin/auth';
+          import { getFirestore } from 'firebase-admin/firestore';
+          if(process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099'||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8080') throw Error('emulator guard');
+          const admin=initializeApp({projectId:'demo-order-flow'}), auth=getAuth(admin), db=getFirestore(admin), pass='Demo-only-pass-9284';
+          for(const [email,uid] of [['launch@example.test','K9kHfZDrN3hRnWaDss49efL4g0N2'],['factory@example.test','j4lP0mUvsXdwRGgpKuAejzzYqzz1'],['conference@example.test','5ptZQgM8lXSbIy9TeqJ2eKpqSOE2'],['boss@example.test','qIhEtJp5GbScFv0vkafF9nDSjli1']]) await auth.createUser({uid,email,password:pass});
+          const browser=await chromium.launch({headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']}); const ctx=await browser.newContext({serviceWorkers:'block'}); await ctx.route('**/*',r=>['localhost','127.0.0.1'].includes(new URL(r.request().url()).hostname)?r.continue():r.abort()); const p=await ctx.newPage(); const errors=[]; p.on('pageerror',e=>errors.push(e.message));
+          async function login(email){await p.goto('http://127.0.0.1:4173');await p.locator('#loginEmail').fill(email);await p.locator('#loginSenha').fill(pass);await p.getByRole('button',{name:'Entrar'}).click();await p.getByRole('button',{name:'Sair'}).waitFor({timeout:15000})} async function logout(){await p.getByRole('button',{name:'Sair'}).click();await p.locator('#loginEmail').waitFor()}
+          async function fillOrder(client){const today=new Date(); const date=today.toISOString().slice(0,10); await p.locator('#dataEntradaPedido').fill(date); await p.locator('#clienteBusca').fill(client); await p.locator('#pretensaoEntrega').fill('2026-12-12'); await p.getByText('Pedido urgente').click(); await p.locator('#itemMedida').fill('10x20'); await p.locator('#itemMaterial').fill('4,2'); await p.locator('#itemQtd').fill('10'); await p.getByRole('button',{name:'Adicionar',exact:true}).click(); await p.getByRole('button',{name:/Solicitar|Enviar|Lançar pedido/}).last().click();}
+          try {
+            const client='E2E-LOGISTICA-'+Date.now();
+            await login('boss@example.test'); await fillOrder(client); await p.getByText('Solicitação enviada para aprovação.').waitFor({timeout:15000}); await logout();
+            await login('launch@example.test'); await p.getByRole('button',{name:'Solicitações',exact:false}).click(); await p.getByRole('button',{name:/Aprovar e enviar à fábrica/}).click(); await p.getByText('Pedido aprovado e enviado à fábrica.').waitFor({timeout:15000}); await logout();
+            const profiles=await db.collection('clientesCadastro').get(); if(!profiles.docs.some(d=>d.data().nome===client&&d.data().regiao)) throw Error('region profile missing');
+            const orders=await db.collection('pedidos').get(), order=orders.docs.find(d=>d.data().cliente===client); if(!order||!order.data().urgente) throw Error('approved urgent order absent'); const mirrors=await db.collection('fabricaPedidos').doc(order.id).get(); if(!mirrors.exists||'regiao' in mirrors.data()) throw Error('factory mirror missing or contains region');
+            await login('launch@example.test'); await p.getByRole('button',{name:'Logística'}).click(); await p.getByText(client,{exact:true}).waitFor({timeout:15000}); await p.getByText(profiles.docs.find(d=>d.data().nome===client).data().regiao,{exact:true}).waitFor(); await p.getByText('Atrasado',{exact:true}).waitFor(); await p.getByRole('button',{name:'Lançamentos'}).waitFor(); await logout();
+            await login('factory@example.test'); if(await p.getByText(profiles.docs.find(d=>d.data().nome===client).data().regiao,{exact:true}).count()) throw Error('factory saw customer region'); await logout();
+            await login('launch@example.test'); if(!await p.getByRole('button',{name:'Lançamentos'}).isVisible()) throw Error('launch default tab incorrect'); if(errors.length) throw Error(errors.join('|')); console.log('PASS Logistics emulator E2E: Boss request -> Launch approval; region and urgency in Logistics; region excluded factory mirror and factory UI; default tab.');
+          } finally {await browser.close(); await db.terminate(); await deleteApp(admin)}
+          JS
+          npx firebase-tools emulators:exec --project demo-order-flow --config firebase.json --only auth,firestore 'FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 bash ../run-functional-demo.sh'
+# Local Firebase emulators only; no secrets, deployment, or production writes.
