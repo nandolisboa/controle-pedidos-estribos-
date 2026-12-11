@@ -1,0 +1,63 @@
+name: Logistica functional regressions
+on:
+  push:
+    branches: [validacao/logistica-2026-12-11]
+    paths: ['controle-pedidos-logistica-candidato-revisado.zip', '.github/workflows/logistica-functional.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Extract exact candidate in isolated workspace
+        run: |
+          echo 'e0385df5d79040f094217446b9e3bf7742a087333f585dd5f049f1e79899eff4  controle-pedidos-logistica-candidato-revisado.zip' | sha256sum -c
+          mkdir app && unzip -q controle-pedidos-logistica-candidato-revisado.zip -d app
+      - name: Install candidate dependencies
+        working-directory: app/controle-pedidos-logistica-github
+        run: bun install --frozen-lockfile
+      - name: Write fictitious-data tests
+        working-directory: app/controle-pedidos-logistica-github
+        run: |
+          mkdir -p tests
+          cat > tests/logistica.test.tsx <<'TEST'
+          import { describe, expect, test } from 'bun:test';
+          import React from 'react';
+          import { renderToStaticMarkup } from 'react-dom/server';
+          import { readFileSync } from 'node:fs';
+          import { LogisticsView } from '../src/components/LogisticsView';
+          import { roleStartTab } from '../src/roleStartTab';
+          import { buildPedidoWritePayload } from '../src/orderPayload';
+          import type { Pedido } from '../src/types';
+          const fake: Pedido = { id:'fake-only-001', cliente:'CLIENTE FICTÍCIO TESTE', itens:[{tipo:'estribo',medida:'10x20',material:'6',qtd:1}], estribosProntos:[false], criadoEm:1797000000000, dataEntrada:'2026-12-01', pretensaoEntrega:'2026-12-10', urgente:false, mLivre:false, entregaMLivre:'', mLivreVisto:false, pronto:false, entregue:false, obs:'' };
+          describe('Logistica regression - fictitious records; no Firebase', () => {
+            test('UI groups fake order by region and shows overdue urgency', () => {
+              const html=renderToStaticMarkup(<LogisticsView pedidos={[fake]} clientes={[{nome:fake.cliente,regiao:'Região Demo'}]}/>);
+              expect(html).toContain('Região Demo'); expect(html).toContain('CLIENTE FICTÍCIO TESTE'); expect(html).toContain('Atrasado');
+            });
+            test('region excluded from order payload and factory mirror', () => {
+              const p=buildPedidoWritePayload({editingId:null,mLivre:false,cliente:fake.cliente,regiao:'Região Demo',dataEntrada:'2026-12-01',pretensaoEntrega:'2026-12-20',entregaMLivreHora:'',urgente:false,itens:fake.itens,obs:''},null,'fake@example.invalid',1797000000000);
+              expect(p).not.toHaveProperty('regiao');
+              const s=readFileSync('src/firebase.ts','utf8'); const mirror=s.slice(s.indexOf('function buildFabricaMirror'),s.indexOf('export interface SnapshotEvents'));
+              expect(mirror).not.toMatch(/\bregiao\b/);
+            });
+            test('region-save failure happens after order write and cannot rearm retry', () => {
+              const s=readFileSync('src/App.tsx','utf8'); const f=s.slice(s.indexOf('const handleConfirmLaunch'),s.indexOf('const handleEditPedido'));
+              const order=f.indexOf('await addPedido(dados)'), disarm=f.indexOf('setPendingLaunch(null)'), region=f.indexOf('await saveClienteCadastro'), failure=f.indexOf('falhaCadastroCliente = true');
+              expect(order).toBeGreaterThanOrEqual(0); expect(disarm).toBeGreaterThan(order); expect(region).toBeGreaterThan(disarm); expect(failure).toBeGreaterThan(region); expect(f).toContain('Não tente lançar o pedido novamente.');
+            });
+            test('default tabs remain Lançamentos and appropriate to role', () => {
+              expect(roleStartTab('lancamento')).toBe('pedidos'); expect(roleStartTab('patrao')).toBe('pedidos'); expect(roleStartTab('fabrica')).toBe('fabrica'); expect(roleStartTab('conferencia')).toBe('mlivre');
+            });
+          });
+          TEST
+      - name: Run UI/regression test cases
+        working-directory: app/controle-pedidos-logistica-github
+        run: bun test tests/logistica.test.tsx
+# All data are fabricated. No Firebase connection/credentials and no deployment.
