@@ -48,7 +48,23 @@ jobs:
           mkdir app baseline
           unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
           unzip -q controle-pedidos-fabrica-ordem-v1.zip -d baseline
-          cmp app/src/types.ts baseline/src/types.ts
+          python3 - <<'PYTYPES'
+          from pathlib import Path
+          baseline = Path('baseline/src/types.ts').read_text()
+          candidate = Path('app/src/types.ts').read_text()
+          # Permit exactly the Logistics additions: ClienteCadastro and the
+          # single 'logistica' TabKey member. Every legacy declaration must
+          # remain byte-for-byte identical after removing those additions.
+          cliente = "export interface ClienteCadastro { id?: string; nome: string; regiao: string; updatedAt?: number; }\n\n"
+          assert candidate.count(cliente) == 1, 'expected exactly one additive ClienteCadastro declaration'
+          candidate = candidate.replace(cliente, '', 1)
+          logistics_tab = "export type TabKey = 'pedidos' | 'logistica' | 'fabrica' | 'mlivre' | 'fabrica-mlivre' | 'approvals';"
+          legacy_tab = "export type TabKey = 'pedidos' | 'fabrica' | 'mlivre' | 'fabrica-mlivre' | 'approvals';"
+          assert candidate.count(logistics_tab) == 1, 'expected exactly one additive Logistics tab key'
+          candidate = candidate.replace(logistics_tab, legacy_tab, 1)
+          assert candidate == baseline, 'legacy type declarations changed beyond the two approved Logistics additions'
+          print('Legacy type declarations preserved; only ClienteCadastro and TabKey.logistica were added.')
+          PYTYPES
           python3 visual_fabrica_azul.py app
           python3 - <<'PY'
           from pathlib import Path

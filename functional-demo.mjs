@@ -48,7 +48,10 @@ async function submitOrder({ client, mlivre = false }) {
   const addName = mlivre ? 'Adicionar pacote' : 'Adicionar';
   await page.getByRole('button', { name: addName, exact: true }).click();
   await page.getByRole('button', { name: 'Lançar pedido', exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  // ConfirmLaunchDialog is a native <dialog>; target its open element so
+  // the workflow does not depend on browser accessibility-role mapping.
+  const dialog = page.locator('dialog[open]');
+  await dialog.waitFor({ state: 'visible', timeout: 10000 });
   await dialog.getByRole('button', { name: 'Confirmar', exact: true }).click();
   await page.locator('article').filter({ hasText: mlivre ? '17x29' : client }).first().waitFor({ timeout: 15000 });
 }
