@@ -92,7 +92,7 @@ jobs:
             if(approved.length!==1) throw Error(`expected one approved request, found ${approved.length}`);
             if(clientMirrors.length!==2||clientMirrors.some(d=>'regiao' in d.data())) throw Error('factory mirror count incorrect or contains customer region');
             await dialog.getByRole('button',{name:'Fechar janela'}).click();
-            await p.getByRole('button',{name:'Logística'}).click(); await p.getByText(client,{exact:true}).first().waitFor({timeout:15000}); await p.getByText(region,{exact:true}).waitFor(); await p.getByText('Atrasado',{exact:true}).waitFor(); await logout();
+            await p.getByRole('button',{name:'Logística'}).click(); await p.getByText(client,{exact:true}).first().waitFor({timeout:15000}); await p.getByText(region,{exact:true}).waitFor(); await p.getByText('Atrasado',{exact:true}).first().waitFor(); await logout();
             await login('factory@example.test'); await p.getByText(client,{exact:false}).first().waitFor({timeout:15000});
             if(await p.getByText(region,{exact:true}).count()) throw Error('factory UI exposed customer region'); await logout();
             await login('launch@example.test'); if(!await p.getByRole('button',{name:'Lançamentos',exact:true}).isVisible()) throw Error('launcher default tab incorrect');
