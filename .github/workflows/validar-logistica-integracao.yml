@@ -43,8 +43,12 @@ jobs:
           from pathlib import Path
           app, base = Path('app'), Path('baseline')
           assert len([p for p in app.rglob('*') if p.is_file()]) == 86, 'contagem de arquivos ZIP mudou'
-          for rel in ['vite.config.ts', 'src/types.ts']:
-              assert (app/rel).read_bytes() == (base/rel).read_bytes(), f'{rel} divergiu do baseline'
+          assert (app/'vite.config.ts').read_bytes() == (base/'vite.config.ts').read_bytes(), 'configuração de build divergiu do baseline'
+          base_types = (base/'src/types.ts').read_text()
+          candidate_types = (app/'src/types.ts').read_text()
+          assert 'export interface ClienteCadastro' in candidate_types and "'logistica'" in candidate_types
+          additive = 'export interface ClienteCadastro { id?: string; nome: string; regiao: string; updatedAt?: number; }' + chr(10) + chr(10)
+          assert candidate_types.replace(additive, '').replace(" | 'logistica'", '') == base_types, 'tipos preexistentes mudaram além das adições logísticas'
           candidate = (app/'src/firebase.ts').read_text()
           original = (base/'src/firebase.ts').read_text()
           def block(s, start, end): return s[s.index(start):s.index(end, s.index(start))]
@@ -56,8 +60,7 @@ jobs:
           for token in ['match /clientesCadastro/{clienteId}', 'allow read: if lancamento()', 'allow create, update: if lancamento()', 'allow delete: if false']:
               assert token in rules, f'regra ausente: {token}'
           instructions = (app/'INSTRUCOES-LOGISTICA.md').read_text()
-          assert 'Não substitua o arquivo completo de regras' in instructions
-          assert 'O build não foi confirmado' in instructions
+          assert 'Não substitua o arquivo completo de regras' in instructions and 'O build não foi confirmado' in instructions
           print('Pacote estático, identidade Firebase, quatro roles e fragmento de regras aprovados.')
           PY
       - name: Instalar dependências congeladas
