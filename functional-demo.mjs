@@ -41,7 +41,10 @@ async function submitOrder({ client, mlivre = false }) {
   if (mlivre) {
     await page.locator('#entregaMLivreHora').fill('17:30');
     await page.getByRole('radio', { name: 'Pacote', exact: true }).click();
-  } else await page.locator('#clienteBusca').fill(client);
+  } else {
+    await page.locator('#clienteBusca').fill(client);
+    await page.locator('#clienteRegiao').fill('São Paulo');
+  }
   await page.locator('#itemMedida').fill(mlivre ? '17x29' : '10x20');
   if (!mlivre) await page.locator('#itemMaterial').fill('4,2');
   await page.locator('#itemQtd').fill('10');
