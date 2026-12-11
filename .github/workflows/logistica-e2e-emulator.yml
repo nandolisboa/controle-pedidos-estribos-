@@ -30,6 +30,7 @@ jobs:
       - name: Configure demo endpoints and exact scoped customer rule
         working-directory: app
         run: |
+          ln -s . app
           python3 ../prepare-functional-demo.py
           python3 - <<'PY'
           from pathlib import Path
