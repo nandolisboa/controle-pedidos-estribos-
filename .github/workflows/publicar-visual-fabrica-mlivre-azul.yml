@@ -2,7 +2,7 @@ name: Publicar Controle de Pedidos refatorado e validado
 
 on:
   push:
-    branches: [main, integracao/refatoracao-validada]
+    branches: [main, integracao/refatoracao-validada, integracao/logistica-segura-2026-12-11]
     paths:
       - '.github/workflows/publicar-visual-fabrica-mlivre-azul.yml'
       - 'controle-pedidos-fabrica-ordem-candidato.zip'
@@ -39,7 +39,7 @@ jobs:
         run: python3 -m unittest -v test_visual_fabrica_azul.py
       - name: Conferir ZIPs e arquivos de publicação
         run: |
-          echo '73ca16b6f97b8f457bdfbc89dd021fa7d62565228ad1fc3ce84496b48d0e4b3a  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo '791cae28d385eb9ae1d0a4672bee250527e318f8e65b5391e13a718541b88927  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
@@ -95,7 +95,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hashes e preparar ambiente
         run: |
-          echo '73ca16b6f97b8f457bdfbc89dd021fa7d62565228ad1fc3ce84496b48d0e4b3a  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo '791cae28d385eb9ae1d0a4672bee250527e318f8e65b5391e13a718541b88927  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           echo '3df898ef5d5298a593f9c153d44f83025ddd692d9aa032e6be2413184b785c8f  approval-firestore.rules' | sha256sum -c
           echo 'b54f8a559fbe361a407d82956ef1afd2d52a1b7558876bc602214585d06d6cf0  approval-security.test.mjs' | sha256sum -c
           mkdir app
@@ -127,7 +127,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hash e preparar pacote temporário
         run: |
-          echo '73ca16b6f97b8f457bdfbc89dd021fa7d62565228ad1fc3ce84496b48d0e4b3a  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo '791cae28d385eb9ae1d0a4672bee250527e318f8e65b5391e13a718541b88927  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
           mkdir app
