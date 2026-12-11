@@ -1,0 +1,109 @@
+name: Validar integração logística (sem deploy)
+
+on:
+  push:
+    branches: [integracao/logistica-segura-2026-12-11]
+    paths:
+      - '.github/workflows/validar-logistica-integracao.yml'
+      - 'controle-pedidos-fabrica-ordem-candidato.zip'
+      - 'controle-pedidos-fabrica-ordem-v1.zip'
+      - 'approval-firestore.rules'
+      - 'approval-security.test.mjs'
+      - 'prontos-chegada.test.ts'
+      - 'CANDIDATA-PACOTE.sha256'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-app:
+    name: ZIP, equivalência com baseline, lint, testes e build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Validar SHA256 e extrair pacotes
+        run: |
+          echo '791cae28d385eb9ae1d0a4672bee250527e318f8e65b5391e13a718541b88927  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
+          mkdir app baseline
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
+          unzip -q controle-pedidos-fabrica-ordem-v1.zip -d baseline
+          test -f app/src/App.tsx
+          test -f app/src/components/LogisticsView.tsx
+          test -f app/INSTRUCOES-LOGISTICA.md
+          test -f app/FIRESTORE-clientesCadastro.rules.txt
+      - name: Conferir pacote, baseline oficial, roles e cliente
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          app, base = Path('app'), Path('baseline')
+          assert len([p for p in app.rglob('*') if p.is_file()]) == 86, 'contagem de arquivos ZIP mudou'
+          assert (app/'vite.config.ts').read_bytes() == (base/'vite.config.ts').read_bytes(), 'configuração de build divergiu do baseline'
+          base_types = (base/'src/types.ts').read_text()
+          candidate_types = (app/'src/types.ts').read_text()
+          assert 'export interface ClienteCadastro' in candidate_types and "'logistica'" in candidate_types
+          additive = 'export interface ClienteCadastro { id?: string; nome: string; regiao: string; updatedAt?: number; }' + chr(10) + chr(10)
+          assert candidate_types.replace(additive, '').replace(" | 'logistica'", '') == base_types, 'tipos preexistentes mudaram além das adições logísticas'
+          candidate = (app/'src/firebase.ts').read_text()
+          original = (base/'src/firebase.ts').read_text()
+          def block(s, start, end): return s[s.index(start):s.index(end, s.index(start))]
+          assert block(candidate, 'const firebaseConfig = {', '};') == block(original, 'const firebaseConfig = {', '};'), 'Firebase project/config mudou'
+          assert block(candidate, 'export const ROLE_UIDS', '};') == block(original, 'export const ROLE_UIDS', '};'), 'mapeamento de roles mudou'
+          roles = block(candidate, 'export const ROLE_UIDS', '};')
+          assert all(x in roles for x in ["'lancamento'", "'fabrica'", "'conferencia'", "'patrao'"])
+          rules = (app/'FIRESTORE-clientesCadastro.rules.txt').read_text()
+          for token in ['match /clientesCadastro/{clienteId}', 'allow read: if lancamento()', 'allow create, update: if lancamento()', 'allow delete: if false']:
+              assert token in rules, f'regra ausente: {token}'
+          instructions = (app/'INSTRUCOES-LOGISTICA.md').read_text()
+          assert 'Não substitua o arquivo completo de regras' in instructions and 'O build não foi confirmado' in instructions
+          print('Pacote estático, identidade Firebase, quatro roles e fragmento de regras aprovados.')
+          PY
+      - name: Instalar dependências congeladas
+        working-directory: app
+        run: bun install --frozen-lockfile
+      - name: Lint/TypeScript
+        working-directory: app
+        run: bun run lint
+      - name: Testes existentes do fluxo de prontos
+        working-directory: app
+        run: |
+          cp ../prontos-chegada.test.ts .
+          bun test prontos-chegada.test.ts
+      - name: Build usando base oficial do GitHub Pages
+        working-directory: app
+        run: bun run build --base /controle-pedidos-estribos-/
+
+  firestore-emulator:
+    name: Regras completas e testes no emulador isolado
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Extrair candidato e preparar regras exatas do fluxo de aprovação
+        run: |
+          echo '791cae28d385eb9ae1d0a4672bee250527e318f8e65b5391e13a718541b88927  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
+          cp approval-firestore.rules approval-security.test.mjs app/
+      - name: Dependências de teste e emulator
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --no-package-lock --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
+      - name: Testar regras completas apenas no projeto demo
+        working-directory: app
+        run: |
+          printf '{"firestore":{"rules":"approval-firestore.rules"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}\n' > firebase.json
+          npx firebase-tools emulators:exec --project demo-approval-flow --only firestore 'node --test approval-security.test.mjs'
