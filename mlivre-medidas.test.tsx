@@ -40,6 +40,7 @@ describe('caixas M.Livre com medidas independentes', () => {
 
   test('grava observação e mantém os pesos associados ao índice de cada caixa', () => {
     const pending = {
+      editingId: null, regiao: '',
       mLivre: true, cliente: 'M.LIVRE', dataEntrada: '2026-12-14', pretensaoEntrega: '',
       entregaMLivreHora: '16:00', urgente: false, obs: 'Separar por medida',
       itens: [item('15x30', 1), item('20x40', 2)],
