@@ -11,6 +11,10 @@ on:
       - 'approval-security.test.mjs'
       - 'prontos-chegada.test.ts'
       - 'CANDIDATA-PACOTE.sha256'
+      - 'functional-demo.mjs'
+      - 'prepare-functional-demo.py'
+      - 'run-functional-demo.sh'
+      - 'approval-firestore.rules'
   workflow_dispatch:
 
 permissions:
@@ -28,7 +32,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Validar SHA256 e extrair pacotes
         run: |
-          echo '791cae28d385eb9ae1d0a4672bee250527e318f8e65b5391e13a718541b88927  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'ddc1ca753d46cfb12e0344b70029ade9baf11401b697a19e5630dd3482fa5d42  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           mkdir app baseline
           unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
@@ -42,7 +46,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           app, base = Path('app'), Path('baseline')
-          assert len([p for p in app.rglob('*') if p.is_file()]) == 86, 'contagem de arquivos ZIP mudou'
+          assert len([p for p in app.rglob('*') if p.is_file()]) == 88, 'contagem de arquivos ZIP mudou'
           assert (app/'vite.config.ts').read_bytes() == (base/'vite.config.ts').read_bytes(), 'configuração de build divergiu do baseline'
           base_types = (base/'src/types.ts').read_text()
           candidate_types = (app/'src/types.ts').read_text()
@@ -74,6 +78,7 @@ jobs:
         run: |
           cp ../prontos-chegada.test.ts .
           bun test prontos-chegada.test.ts
+          bun test logistica-pdf.test.ts
       - name: Build usando base oficial do GitHub Pages
         working-directory: app
         run: bun run build --base /controle-pedidos-estribos-/
@@ -93,7 +98,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Extrair candidato e preparar regras exatas do fluxo de aprovação
         run: |
-          echo '791cae28d385eb9ae1d0a4672bee250527e318f8e65b5391e13a718541b88927  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'ddc1ca753d46cfb12e0344b70029ade9baf11401b697a19e5630dd3482fa5d42  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
           cp approval-firestore.rules approval-security.test.mjs app/
