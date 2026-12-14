@@ -1,0 +1,40 @@
+name: Validar medidas distintas M.Livre (sem deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'controle-pedidos-fabrica-ordem-candidato.zip'
+      - 'mlivre-medidas.test.tsx'
+      - '.github/workflows/validar-mlivre-medidas.yml'
+  push:
+    branches: [revisao/mlivre-medidas-observacao]
+    paths:
+      - 'controle-pedidos-fabrica-ordem-candidato.zip'
+      - 'mlivre-medidas.test.tsx'
+      - '.github/workflows/validar-mlivre-medidas.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Extrair pacote e instalar dependências
+        run: |
+          mkdir app
+          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
+          cp mlivre-medidas.test.tsx app/
+          cd app
+          bun install --frozen-lockfile
+      - name: Testar caixas M.Livre, observação e pesos
+        working-directory: app
+        run: bun test mlivre-medidas.test.tsx
+      - name: Lint e build sem publicar
+        working-directory: app
+        run: |
+          bun run lint
+          bun run build --base /controle-pedidos-estribos-/
