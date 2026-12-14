@@ -1,13 +1,13 @@
 # Controle de Pedidos — Arames Brasil
 
-## Publicação
+## Publicação oficial
 
-O pacote-fonte validado do Controle de Pedidos está em `controle-pedidos-fabrica-ordem-candidato.zip`. O fluxo oficial confere seus hashes, extrai o app, aplica somente o transformador visual já mantido para a Fábrica M.Livre, valida os arquivos e a ordem das filas, executa lint, build, testes do projeto e verificações de segurança com Firebase Emulator antes de publicar no GitHub Pages.
+O fluxo oficial de publicação está em `.github/workflows/publicar-visual-fabrica-mlivre-azul.yml`. Ele valida os pacotes e hashes, preserva o baseline, verifica as mudanças visuais e de tipos, executa lint, build, testes de release e verificações de segurança e fluxos nos emuladores antes do deploy.
 
-A camada temporária de tema natalino foi removida da publicação. O retorno ao visual anterior preserva as alterações funcionais existentes no pacote, incluindo a lista única de pedidos prontos e as melhorias de pedidos M.Livre.
+## Arquivos de validação
 
-## Cuidados
+Workflows e arquivos de teste do repositório foram mantidos durante esta revisão conservadora. Alguns são específicos de versões ou branches de teste antigas, mas sua remoção poderia reduzir cobertura de CI ou validações de comportamento. Somente remover arquivos após confirmar que não são necessários a nenhum fluxo funcional, CI ou recuperação.
 
-- Não alterar credenciais, regras do Firebase nem dados de pedidos nesta mudança visual.
-- A publicação não faz alterações nos dados de produção.
-- Compilação e testes automatizados não substituem teste funcional autenticado com pedidos reais.
+## Histórico e segurança
+
+A branch `backup/pre-limpeza-ampla-2026-12-14` preserva o estado anterior à revisão. Esta proposta não publica o app nem altera regras ou dados do Firebase.
