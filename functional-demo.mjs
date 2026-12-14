@@ -92,7 +92,7 @@ try {
   const pdfDoc = await getDocument({ data: new Uint8Array(await (await import('node:fs/promises')).readFile(pdfPath)), useSystemFonts: true }).promise;
   if (pdfDoc.numPages < 1) throw new Error('Downloaded logistics PDF has no pages');
   const pdfText = (await Promise.all(Array.from({ length: pdfDoc.numPages }, async (_, i) => (await (await pdfDoc.getPage(i + 1)).getTextContent()).items.map(item => item.str).join(' ')))).join('\n');
-  for (const expected of [client, 'Estribo 10x20 cm']) if (!pdfText.includes(expected)) throw new Error(`Downloaded logistics PDF is missing expected text: ${expected}`);
+  for (const expected of [client, 'Estribo 10x20 cm']) if (!pdfText.includes(expected)) throw new Error(`Downloaded logistics PDF is missing expected text: ${expected}; parsed text=${JSON.stringify(pdfText)}`);
   if (!/\d{2}\/\d{2}\/\d{4}/.test(pdfText)) throw new Error('Downloaded logistics PDF is missing its delivery date');
   if (pdfText.includes('NO-RESULTADO-DEMO')) throw new Error('Filtered-out content leaked into the downloaded PDF');
   await logout();
