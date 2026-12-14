@@ -44,6 +44,8 @@ async function submitOrder({ client, mlivre = false }) {
   } else {
     await page.locator('#clienteBusca').fill(client);
     await page.locator('#clienteRegiao').fill('São Paulo');
+    const due = new Date(now.getTime() + 7 * 86400000);
+    await page.locator('#pretensaoEntrega').fill(`${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`);
   }
   await page.locator('#itemMedida').fill(mlivre ? '17x29' : '10x20');
   if (!mlivre) await page.locator('#itemMaterial').fill('4,2');
@@ -64,6 +66,36 @@ try {
   if (!(await page.getByRole('button', { name: 'Lançamentos' }).isVisible())) throw new Error('Launch role tab did not render');
   const client = `DEMO-FUNCIONAL-${Date.now()}`;
   await submitOrder({ client });
+  await page.getByRole('button', { name: 'Logística', exact: true }).click();
+  await page.getByRole('heading', { name: 'Logística' }).waitFor();
+  await page.getByText(client, { exact: true }).waitFor();
+  const logisticsSearch = page.getByRole('textbox', { name: 'Buscar cliente ou material' });
+  await logisticsSearch.fill('NO-RESULTADO-DEMO');
+  await page.getByText('Nenhum lançamento encontrado.', { exact: true }).waitFor();
+  const emptyDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar PDF', exact: true }).click();
+  const emptyDownload = await emptyDownloadPromise;
+  const emptyPath = `/tmp/empty-${emptyDownload.suggestedFilename()}`;
+  await emptyDownload.saveAs(emptyPath);
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const emptyDoc = await getDocument({ data: new Uint8Array(await (await import('node:fs/promises')).readFile(emptyPath)), useSystemFonts: true }).promise;
+  const emptyText = (await (await emptyDoc.getPage(1)).getTextContent()).items.map(item => item.str).join(' ');
+  if (!emptyText.includes('Nenhum lançamento encontrado') || emptyText.includes(client)) throw new Error('Filtered-empty PDF does not reflect the current filtered list');
+  await logisticsSearch.fill(client);
+  await page.getByText(client, { exact: true }).waitFor();
+  const pdfDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar PDF', exact: true }).click();
+  const pdfDownload = await pdfDownloadPromise;
+  if (pdfDownload.suggestedFilename() !== 'arames-brasil-logistica.pdf') throw new Error(`Unexpected PDF filename: ${pdfDownload.suggestedFilename()}`);
+  const pdfPath = `/tmp/${pdfDownload.suggestedFilename()}`;
+  await pdfDownload.saveAs(pdfPath);
+  const pdfDoc = await getDocument({ data: new Uint8Array(await (await import('node:fs/promises')).readFile(pdfPath)), useSystemFonts: true }).promise;
+  if (pdfDoc.numPages < 1) throw new Error('Downloaded logistics PDF has no pages');
+  const pdfText = (await Promise.all(Array.from({ length: pdfDoc.numPages }, async (_, i) => (await (await pdfDoc.getPage(i + 1)).getTextContent()).items.map(item => item.str).join(' ')))).join('\n');
+  const normalizedPdfText = pdfText.replace(/\s+/g, '');
+  for (const expected of [client, 'Estribo 10x20 cm']) if (!normalizedPdfText.includes(expected.replace(/\s+/g, ''))) throw new Error(`Downloaded logistics PDF is missing expected text: ${expected}; parsed text=${JSON.stringify(pdfText)}`);
+  if (!/\d{2}\/\d{2}\/\d{4}/.test(pdfText)) throw new Error('Downloaded logistics PDF is missing its delivery date');
+  if (pdfText.includes('NO-RESULTADO-DEMO')) throw new Error('Filtered-out content leaked into the downloaded PDF');
   await logout();
 
   await login('factory@example.test');
@@ -82,6 +114,7 @@ try {
 
   await login('conference@example.test');
   await page.getByText('Conferência M.Livre · Somente leitura', { exact: true }).waitFor({ timeout: 15000 });
+  if (await page.getByRole('button', { name: 'Logística', exact: true }).count()) throw new Error('Conference user unexpectedly sees the Logistics tab');
   await page.locator('article').filter({ hasText: '17x29' }).first().waitFor({ timeout: 15000 });
   if (await page.getByRole('button', { name: 'Lançar pedido', exact: true }).count()) throw new Error('Conference user unexpectedly sees order-launch action');
   const allOrders = await getAdminFirestore(admin).collection('pedidos').get();
@@ -108,7 +141,7 @@ try {
   await deleteClientApp(clientApp);
   await getAdminFirestore(admin).terminate();
   await deleteAdminApp(admin);
-  console.log('PASS: emulator-only login, launch normal order, factory item completion/order-ready, M.Livre launch and display, conference denied write and denied normal-order read.');
+  console.log('PASS: emulator-only launch, filtered logistics PDF download and parsed content, factory item completion, M.Livre display, and conference role isolation/denials.');
 } catch (error) {
   console.error('TEST FAILURE:', error);
   console.error('VISIBLE PAGE:', (await page.locator('body').innerText()).slice(0, 9000));
