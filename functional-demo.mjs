@@ -66,14 +66,21 @@ try {
   if (!(await page.getByRole('button', { name: 'Lançamentos' }).isVisible())) throw new Error('Launch role tab did not render');
   const client = `DEMO-FUNCIONAL-${Date.now()}`;
   await submitOrder({ client });
-  const filteredOutClient = `DEMO-FORA-${Date.now()}`;
-  await submitOrder({ client: filteredOutClient });
   await page.getByRole('button', { name: 'Logística', exact: true }).click();
   await page.getByRole('heading', { name: 'Logística' }).waitFor();
   await page.getByText(client, { exact: true }).waitFor();
   const logisticsSearch = page.getByRole('textbox', { name: 'Buscar cliente ou material' });
   await logisticsSearch.fill('NO-RESULTADO-DEMO');
   await page.getByText('Nenhum lançamento encontrado.', { exact: true }).waitFor();
+  const emptyDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar PDF', exact: true }).click();
+  const emptyDownload = await emptyDownloadPromise;
+  const emptyPath = `/tmp/empty-${emptyDownload.suggestedFilename()}`;
+  await emptyDownload.saveAs(emptyPath);
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const emptyDoc = await getDocument({ data: new Uint8Array(await (await import('node:fs/promises')).readFile(emptyPath)), useSystemFonts: true }).promise;
+  const emptyText = (await (await emptyDoc.getPage(1)).getTextContent()).items.map(item => item.str).join(' ');
+  if (!emptyText.includes('Nenhum lançamento encontrado') || emptyText.includes(client)) throw new Error('Filtered-empty PDF does not reflect the current filtered list');
   await logisticsSearch.fill(client);
   await page.getByText(client, { exact: true }).waitFor();
   const pdfDownloadPromise = page.waitForEvent('download');
@@ -82,13 +89,12 @@ try {
   if (pdfDownload.suggestedFilename() !== 'arames-brasil-logistica.pdf') throw new Error(`Unexpected PDF filename: ${pdfDownload.suggestedFilename()}`);
   const pdfPath = `/tmp/${pdfDownload.suggestedFilename()}`;
   await pdfDownload.saveAs(pdfPath);
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const pdfDoc = await getDocument({ data: new Uint8Array(await (await import('node:fs/promises')).readFile(pdfPath)), useSystemFonts: true }).promise;
   if (pdfDoc.numPages < 1) throw new Error('Downloaded logistics PDF has no pages');
   const pdfText = (await Promise.all(Array.from({ length: pdfDoc.numPages }, async (_, i) => (await (await pdfDoc.getPage(i + 1)).getTextContent()).items.map(item => item.str).join(' ')))).join('\n');
   for (const expected of [client, 'Estribo 10x20 cm']) if (!pdfText.includes(expected)) throw new Error(`Downloaded logistics PDF is missing expected text: ${expected}`);
   if (!/\d{2}\/\d{2}\/\d{4}/.test(pdfText)) throw new Error('Downloaded logistics PDF is missing its delivery date');
-  if (pdfText.includes(filteredOutClient) || pdfText.includes('NO-RESULTADO-DEMO')) throw new Error('Filtered-out content leaked into the downloaded PDF');
+  if (pdfText.includes('NO-RESULTADO-DEMO')) throw new Error('Filtered-out content leaked into the downloaded PDF');
   await logout();
 
   await login('factory@example.test');
