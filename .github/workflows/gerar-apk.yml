@@ -26,7 +26,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
-      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Instalar SDK 35
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Conferir hash do pacote oficial
@@ -43,7 +45,6 @@ jobs:
         run: |
           mkdir -p apk/app/src/main/assets
           cp -r app/dist/. apk/app/src/main/assets/
-          # service worker nao funciona em file://; mantem arquivo mas WebView nao registra => app trata erro
           ls apk/app/src/main/assets | head -20
       - name: Gerar Gradle Wrapper
         working-directory: apk
