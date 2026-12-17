@@ -63,8 +63,12 @@ jobs:
           legacy_tab = "export type TabKey = 'pedidos' | 'fabrica' | 'mlivre' | 'fabrica-mlivre' | 'approvals';"
           assert candidate.count(logistics_tab) == 1, 'expected exactly one additive Logistics tab key'
           candidate = candidate.replace(logistics_tab, legacy_tab, 1)
-          assert candidate == baseline, 'legacy type declarations changed beyond the two approved Logistics additions'
-          print('Legacy type declarations preserved; only ClienteCadastro and TabKey.logistica were added.')
+          # Additive partial-delivery fields on Pedido (Logistica Entregue/Parcial, 2026-12-17):
+          partial_fields = "  /** Entrega parcial (Logística): qtd já entregue por item + data da última entrega. */\n  entregaParcialQtdPorItem?: Record<number, number>;\n  entregaParcialEm?: number | null;\n"
+          assert candidate.count(partial_fields) == 1, 'expected exactly the additive partial-delivery Pedido fields'
+          candidate = candidate.replace(partial_fields, '', 1)
+          assert candidate == baseline, 'legacy type declarations changed beyond the approved Logistics/partial-delivery additions'
+          print('Legacy type declarations preserved; only ClienteCadastro, TabKey.logistica and partial-delivery fields were added.')
           PYTYPES
           python3 visual_fabrica_azul.py app
           python3 - <<'PY'
