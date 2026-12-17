@@ -93,13 +93,9 @@ jobs:
       - name: Compilar como no publicador oficial
         working-directory: app
         run: bun run build --base /controle-pedidos-estribos-/
-      - name: Incluir APK para download no site
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Conferir APK incluído no site
         run: |
-          gh run download 49976080064 -R "$GITHUB_REPOSITORY" -n controle-pedidos-arames-brasil-apk-debug -D apk-download
-          cp apk-download/controle-pedidos-arames-brasil-debug.apk app/dist/
-          ls -lh app/dist/controle-pedidos-arames-brasil-debug.apk
+          echo 'fa1a87b7d6fe6113d10684e119bb7c23d682e9113ba12d2e3c96f62ed74872fa  app/dist/controle-pedidos-arames-brasil-debug.apk' | sha256sum -c
       - name: Preparar artefato para GitHub Pages
         uses: actions/upload-pages-artifact@v3
         with:
@@ -114,7 +110,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
@@ -146,7 +142,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
