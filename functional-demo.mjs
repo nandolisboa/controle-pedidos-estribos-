@@ -85,7 +85,7 @@ try {
   const previewText = await preview.innerText();
   if (!previewText.includes(client)) throw new Error(`Logistics PDF preview is missing the filtered client; preview=${JSON.stringify(previewText.slice(0, 2000))}`);
   if (!/\d{2}\/\d{2}\/\d{4}/.test(previewText)) throw new Error('Logistics PDF preview is missing its delivery date');
-  if (!previewText.includes('Prazo:')) throw new Error('Logistics PDF preview is missing the Prazo label');
+  if (!/PRAZO:/i.test(previewText)) throw new Error('Logistics PDF preview is missing the Prazo label');
   if (previewText.includes('NO-RESULTADO-DEMO')) throw new Error('Filtered-out content leaked into the logistics PDF preview');
   await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
   await preview.waitFor({ state: 'hidden', timeout: 10000 });
