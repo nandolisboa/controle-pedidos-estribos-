@@ -1,12 +1,11 @@
-# APK — Controle de Pedidos (Arames Brasil)
+# APK Online — Controle de Pedidos (Arames Brasil)
 
-APK simples (WebView) com o mesmo app web do repositório, compilado do pacote oficial
-`controle-pedidos-fabrica-ordem-candidato.zip` (hash conferido no workflow).
+App WebView que abre o site publicado — **toda atualização da página aparece automaticamente**, sem gerar nem reinstalar APK novo.
 
-- Package: `br.com.aramesbrasil.pedidos`
-- Nome no celular: **Controle de Pedidos**
-- Ícone: logo oficial da Arames Brasil
+- Site: https://nandolisboa.github.io/controle-pedidos-estribos-/
+- Package: `br.com.aramesbrasil.pedidos` · Nome no celular: **Controle de Pedidos** · Ícone: logo oficial
 - Login e dados: os mesmos do site (Firebase `lancamento-952ad`) — nada é copiado para outro banco.
-- Build: GitHub Actions `Gerar APK` → artefato `controle-pedidos-arames-brasil-apk-debug` (APK debug, instala direto no Android).
+- Precisa de internet (igual ao site). Sem internet, mostra o aviso de conexão do próprio app.
+- Build: GitHub Actions `Gerar APK Online` na branch `apk/controle-pedidos` (workflow_dispatch ou push em `apk/**`).
 
-Para gerar um APK novo, rode o workflow (Actions → Gerar APK → Run workflow) na branch `apk/controle-pedidos` ou faça push.
+Nota: o cache do WebView foi ajustado para revalidar o site a cada abertura; se uma mudança demorar a aparecer, fechar e reabrir o app resolve.
