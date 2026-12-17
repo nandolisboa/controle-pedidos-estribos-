@@ -36,13 +36,17 @@ jobs:
       - name: Gerar Gradle Wrapper
         working-directory: apk
         run: gradle wrapper --gradle-version 8.9 --distribution-type bin
-      - name: Montar APK debug
+      - name: Montar APK release (assinado)
         working-directory: apk
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleRelease --stacktrace
       - name: Renomear APK
         run: |
           mkdir -p out
-          cp apk/app/build/outputs/apk/debug/app-debug.apk "out/controle-pedidos-arames-brasil-debug.apk"
+          cp apk/app/build/outputs/apk/release/app-release.apk "out/controle-pedidos-arames-brasil-debug.apk"
+          ls -lh out
+      - name: Validar assinatura do APK
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose --print-certs out/controle-pedidos-arames-brasil-debug.apk
           ls -lh out
       - name: Publicar APK como artefato (download)
         uses: actions/upload-artifact@v4
