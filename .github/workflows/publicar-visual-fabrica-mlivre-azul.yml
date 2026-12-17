@@ -40,7 +40,7 @@ jobs:
         run: python3 -m unittest -v test_visual_fabrica_azul.py
       - name: Conferir ZIPs e arquivos de publicação
         run: |
-          echo 'b40d42154fe54498a09f8f77cde22d7155143d6f2b8396ca6f917caf9e970132  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'f75c7f496174369208559caba48d3e9c139e8fcd699dd7707e7c59eff66812bc  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
@@ -93,6 +93,13 @@ jobs:
       - name: Compilar como no publicador oficial
         working-directory: app
         run: bun run build --base /controle-pedidos-estribos-/
+      - name: Incluir APK para download no site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download 49976080064 -R "$GITHUB_REPOSITORY" -n controle-pedidos-arames-brasil-apk-debug -D apk-download
+          cp apk-download/controle-pedidos-arames-brasil-debug.apk app/dist/
+          ls -lh app/dist/controle-pedidos-arames-brasil-debug.apk
       - name: Preparar artefato para GitHub Pages
         uses: actions/upload-pages-artifact@v3
         with:
@@ -113,7 +120,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hashes e preparar ambiente
         run: |
-          echo 'b40d42154fe54498a09f8f77cde22d7155143d6f2b8396ca6f917caf9e970132  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'f75c7f496174369208559caba48d3e9c139e8fcd699dd7707e7c59eff66812bc  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           echo '3df898ef5d5298a593f9c153d44f83025ddd692d9aa032e6be2413184b785c8f  approval-firestore.rules' | sha256sum -c
           echo 'b54f8a559fbe361a407d82956ef1afd2d52a1b7558876bc602214585d06d6cf0  approval-security.test.mjs' | sha256sum -c
           mkdir app
@@ -145,7 +152,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hash e preparar pacote temporário
         run: |
-          echo 'b40d42154fe54498a09f8f77cde22d7155143d6f2b8396ca6f917caf9e970132  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'f75c7f496174369208559caba48d3e9c139e8fcd699dd7707e7c59eff66812bc  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
           mkdir app
