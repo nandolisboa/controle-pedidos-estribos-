@@ -29,8 +29,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Instalar SDK 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Conferir SDK 35
+        run: ls "$ANDROID_HOME/platforms/android-35/android.jar"
       - name: Conferir hash do pacote oficial
         run: |
           echo 'b40d42154fe54498a09f8f77cde22d7155143d6f2b8396ca6f917caf9e970132  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
