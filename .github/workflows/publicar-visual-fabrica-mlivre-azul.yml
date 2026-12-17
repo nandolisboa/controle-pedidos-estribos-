@@ -40,7 +40,7 @@ jobs:
         run: python3 -m unittest -v test_visual_fabrica_azul.py
       - name: Conferir ZIPs e arquivos de publicação
         run: |
-          echo 'f2000d4dcdef3eb0d633ced5a62941c8684eb31cccf3f9baaadf0aea3a6dca15  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo '81f16cd5df72f31fadbf8b5d594570942a475ce9d4e372c93fbd5b2474bea125  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
@@ -100,7 +100,7 @@ jobs:
         run: bun run build --base /controle-pedidos-estribos-/
       - name: Conferir APK incluído no site
         run: |
-          echo 'fa1a87b7d6fe6113d10684e119bb7c23d682e9113ba12d2e3c96f62ed74872fa  app/dist/controle-pedidos-arames-brasil-debug.apk' | sha256sum -c
+          echo '7879c5b9199a48948f1741a44e1042cfc2bf56d911cb7d0e69166804492d2bde  app/dist/controle-pedidos-arames-brasil-debug.apk' | sha256sum -c
       - name: Preparar artefato para GitHub Pages
         uses: actions/upload-pages-artifact@v3
         with:
@@ -121,7 +121,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hashes e preparar ambiente
         run: |
-          echo 'f2000d4dcdef3eb0d633ced5a62941c8684eb31cccf3f9baaadf0aea3a6dca15  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo '81f16cd5df72f31fadbf8b5d594570942a475ce9d4e372c93fbd5b2474bea125  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           echo '3df898ef5d5298a593f9c153d44f83025ddd692d9aa032e6be2413184b785c8f  approval-firestore.rules' | sha256sum -c
           echo 'b54f8a559fbe361a407d82956ef1afd2d52a1b7558876bc602214585d06d6cf0  approval-security.test.mjs' | sha256sum -c
           mkdir app
@@ -153,7 +153,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hash e preparar pacote temporário
         run: |
-          echo 'f2000d4dcdef3eb0d633ced5a62941c8684eb31cccf3f9baaadf0aea3a6dca15  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo '81f16cd5df72f31fadbf8b5d594570942a475ce9d4e372c93fbd5b2474bea125  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
           mkdir app
