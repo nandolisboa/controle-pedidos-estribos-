@@ -12,8 +12,7 @@ ALTERACOES = {
          "activeTab === 'fabrica-mlivre'\n                        ? 'bg-slate-100 text-[#2d5b9a] ring-1 ring-inset ring-[#2d5b9a] shadow-xs'", 1),
     ],
     'src/components/FactoryView.tsx': [
-        # O cartão da Fábrica passou ao modelo do PDF (sem cardTone amarelo);
-        # resta só trocar a cor dos títulos das seções no modo M.Livre.
+        ("? 'border-yellow-300 bg-yellow-100/45'", "? 'border-[#2d5b9a] bg-slate-50'", 1),
         ('text-yellow-950 border-l-4 border-yellow-400 pl-2', 'text-[#2d5b9a] border-l-4 border-[#2d5b9a] pl-2', 2),
     ],
 }
