@@ -43,7 +43,7 @@ jobs:
           echo 'd90c8b8611ec77855569112c8e9d137dc8eb3b3ae07731170a90cbb02e6bcc57  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
-          echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
+          echo '0623e375180663241af841ea64212d6e1fadbf8a48265e972d49cadc101ed8fd  visual_fabrica_azul.py' | sha256sum -c
       - name: Extrair exatamente o candidato e verificar arquivos sensíveis
         run: |
           mkdir app baseline
@@ -74,7 +74,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           source = Path('app/src/components/FactoryView.tsx').read_text()
-          start = source.index('return (' + chr(10) + '    <div className="space-y-5">')
+          start = source.index('return (' + chr(10) + '    <div className="space-y-4 pdf-sheet fabrica-modelo-pdf">')
           ui = source[start:]
           labels = ['            Produzindo' + chr(10), '            Esperando' + chr(10), '            Prontos' + chr(10)]
           assert [ui.index(x) for x in labels] == sorted(ui.index(x) for x in labels)
@@ -155,7 +155,7 @@ jobs:
         run: |
           echo 'd90c8b8611ec77855569112c8e9d137dc8eb3b3ae07731170a90cbb02e6bcc57  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
-          echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
+          echo '0623e375180663241af841ea64212d6e1fadbf8a48265e972d49cadc101ed8fd  visual_fabrica_azul.py' | sha256sum -c
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
           python3 visual_fabrica_azul.py app
