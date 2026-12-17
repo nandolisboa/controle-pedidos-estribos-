@@ -72,30 +72,23 @@ try {
   const logisticsSearch = page.getByRole('textbox', { name: 'Buscar cliente ou material' });
   await logisticsSearch.fill('NO-RESULTADO-DEMO');
   await page.getByText('Nenhum lançamento encontrado.', { exact: true }).waitFor();
-  const emptyDownloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar PDF', exact: true }).click();
-  const emptyDownload = await emptyDownloadPromise;
-  const emptyPath = `/tmp/empty-${emptyDownload.suggestedFilename()}`;
-  await emptyDownload.saveAs(emptyPath);
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const emptyDoc = await getDocument({ data: new Uint8Array(await (await import('node:fs/promises')).readFile(emptyPath)), useSystemFonts: true }).promise;
-  const emptyText = (await (await emptyDoc.getPage(1)).getTextContent()).items.map(item => item.str).join(' ');
-  if (!emptyText.includes('Nenhum lançamento encontrado') || emptyText.includes(client)) throw new Error('Filtered-empty PDF does not reflect the current filtered list');
+  // Empty filter: the launch-style flow shows an alert instead of opening a preview.
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await page.getByText('Nenhum lançamento encontrado para os filtros atuais.', { exact: true }).waitFor();
+  if (await page.getByRole('dialog', { name: 'Prévia do PDF: Logística' }).count()) throw new Error('Empty filtered logistics list unexpectedly opened a PDF preview');
   await logisticsSearch.fill(client);
   await page.getByText(client, { exact: true }).waitFor();
-  const pdfDownloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar PDF', exact: true }).click();
-  const pdfDownload = await pdfDownloadPromise;
-  if (pdfDownload.suggestedFilename() !== 'arames-brasil-logistica.pdf') throw new Error(`Unexpected PDF filename: ${pdfDownload.suggestedFilename()}`);
-  const pdfPath = `/tmp/${pdfDownload.suggestedFilename()}`;
-  await pdfDownload.saveAs(pdfPath);
-  const pdfDoc = await getDocument({ data: new Uint8Array(await (await import('node:fs/promises')).readFile(pdfPath)), useSystemFonts: true }).promise;
-  if (pdfDoc.numPages < 1) throw new Error('Downloaded logistics PDF has no pages');
-  const pdfText = (await Promise.all(Array.from({ length: pdfDoc.numPages }, async (_, i) => (await (await pdfDoc.getPage(i + 1)).getTextContent()).items.map(item => item.str).join(' ')))).join('\n');
-  const normalizedPdfText = pdfText.replace(/\s+/g, '');
-  for (const expected of [client, 'Estribo 10x20 cm']) if (!normalizedPdfText.includes(expected.replace(/\s+/g, ''))) throw new Error(`Downloaded logistics PDF is missing expected text: ${expected}; parsed text=${JSON.stringify(pdfText)}`);
-  if (!/\d{2}\/\d{2}\/\d{4}/.test(pdfText)) throw new Error('Downloaded logistics PDF is missing its delivery date');
-  if (pdfText.includes('NO-RESULTADO-DEMO')) throw new Error('Filtered-out content leaked into the downloaded PDF');
+  // Non-empty filter: opens the same A4 preview used by Lançamento (no direct download).
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'Prévia do PDF: Logística' });
+  await preview.waitFor({ state: 'visible', timeout: 10000 });
+  const previewText = await preview.innerText();
+  if (!previewText.includes(client)) throw new Error(`Logistics PDF preview is missing the filtered client; preview=${JSON.stringify(previewText.slice(0, 2000))}`);
+  if (!/\d{2}\/\d{2}\/\d{4}/.test(previewText)) throw new Error('Logistics PDF preview is missing its delivery date');
+  if (!previewText.includes('Prazo:')) throw new Error('Logistics PDF preview is missing the Prazo label');
+  if (previewText.includes('NO-RESULTADO-DEMO')) throw new Error('Filtered-out content leaked into the logistics PDF preview');
+  await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await preview.waitFor({ state: 'hidden', timeout: 10000 });
   await logout();
 
   await login('factory@example.test');
@@ -141,7 +134,7 @@ try {
   await deleteClientApp(clientApp);
   await getAdminFirestore(admin).terminate();
   await deleteAdminApp(admin);
-  console.log('PASS: emulator-only launch, filtered logistics PDF download and parsed content, factory item completion, M.Livre display, and conference role isolation/denials.');
+  console.log('PASS: emulator-only launch, filtered logistics A4 preview with prazo, factory item completion, M.Livre display, and conference role isolation/denials.');
 } catch (error) {
   console.error('TEST FAILURE:', error);
   console.error('VISIBLE PAGE:', (await page.locator('body').innerText()).slice(0, 9000));
