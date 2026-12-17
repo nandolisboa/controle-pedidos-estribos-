@@ -20,6 +20,10 @@ import androidx.annotation.NonNull;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
+import android.content.Context;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
@@ -71,7 +75,11 @@ public class MainActivity extends AppCompatActivity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, Bitmap favicon) { progress.setVisibility(View.VISIBLE); }
-            @Override public void onPageFinished(WebView v, String url) { progress.setVisibility(View.GONE); }
+            @Override public void onPageFinished(WebView v, String url) {
+                progress.setVisibility(View.GONE);
+                String js = "try{ if(window.AndroidPrint && !window.__apkPrintShim){ window.__apkPrintShim=true; window.print=function(){ try{ window.AndroidPrint.print(); }catch(e){} }; } }catch(e){}";
+                v.evaluateJavascript(js, null);
+            }
             @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
                 if (req.isForMainFrame()) {
                     progress.setVisibility(View.GONE);
@@ -85,6 +93,24 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
         });
+
+        // Print bridge: window.print() in the WebView -> Android print sheet (save as PDF / print)
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void print() {
+                runOnUiThread(() -> {
+                    try {
+                        PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                        String jobName = "Controle de Pedidos — Arames Brasil";
+                        // createPrintDocumentAdapter with a WebView view must be called on the UI thread
+                        PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(jobName);
+                        pm.print(jobName, adapter, new PrintAttributes.Builder().build());
+                    } catch (Exception e) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Não foi possível abrir a impressão.", Toast.LENGTH_SHORT).show());
+                    }
+                });
+            }
+        }, "AndroidPrint");
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> cb, FileChooserParams params) {
