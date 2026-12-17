@@ -1,4 +1,4 @@
-name: Gerar APK — Controle de Pedidos
+name: Gerar APK Online — Controle de Pedidos
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   apk:
-    name: Build web + APK debug
+    name: APK online (abre o site publicado)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -34,24 +34,6 @@ jobs:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Conferir SDK 35
         run: ls "$ANDROID_HOME/platforms/android-35/android.jar"
-      - name: Conferir hash do pacote oficial
-        run: |
-          echo 'b40d42154fe54498a09f8f77cde22d7155143d6f2b8396ca6f917caf9e970132  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
-      - name: Extrair app, aplicar visual Fábrica azul e compilar web (base ./)
-        run: |
-          mkdir -p app
-          unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
-          python3 visual_fabrica_azul.py app
-          cd app && bun install --frozen-lockfile && bun run lint && bun run build --base ./
-          ls -la dist && head -40 dist/index.html
-      - name: Copiar web compilado para assets do Android
-        run: |
-          mkdir -p apk/app/src/main/assets
-          cp -r app/dist/. apk/app/src/main/assets/
-          ls apk/app/src/main/assets | head -20
-      - name: Gerar Gradle Wrapper
-        working-directory: apk
-        run: gradle wrapper --gradle-version 8.9 --distribution-type bin
       - name: Montar APK debug
         working-directory: apk
         run: ./gradlew assembleDebug --stacktrace
@@ -60,15 +42,6 @@ jobs:
           mkdir -p out
           cp apk/app/build/outputs/apk/debug/app-debug.apk "out/controle-pedidos-arames-brasil-debug.apk"
           ls -lh out
-          python3 - <<'PY'
-          import zipfile
-          f='out/controle-pedidos-arames-brasil-debug.apk'
-          z=zipfile.ZipFile(f)
-          names=z.namelist()
-          print([n for n in names if 'assets' in n or n=='AndroidManifest.xml'][:20])
-          assert any(n.endswith('assets/index.html') for n in names), 'index.html ausente dos assets'
-          print('OK: index.html dentro do APK')
-          PY
       - name: Publicar APK como artefato (download)
         uses: actions/upload-artifact@v4
         with:
