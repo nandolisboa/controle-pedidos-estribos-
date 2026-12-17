@@ -62,9 +62,9 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        // Online app: always revalidate so site updates appear without reinstalling
+        // Online app: revalidate so published site updates appear without reinstalling.
+        // LOAD_DEFAULT honors the site's Cache-Control (GitHub Pages uses short revalidation).
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setAppCacheEnabled(false);
         // Keeps Firebase/Firestore session stable in WebView
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
