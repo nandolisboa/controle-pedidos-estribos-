@@ -67,7 +67,6 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return changed.hasOnly(['producaoPausada', 'producaoPausadaEm'])
         && changed.hasAll(['producaoPausada', 'producaoPausadaEm'])
-        && resource.data.get('producaoConfirmada', false) == true
         && resource.data.get('pronto', false) != true
         && resource.data.get('entregue', false) != true
         && (
