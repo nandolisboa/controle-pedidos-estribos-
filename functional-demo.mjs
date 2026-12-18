@@ -93,8 +93,8 @@ try {
 
   await login('factory@example.test');
   await page.getByText(client, { exact: false }).first().waitFor({ timeout: 15000 });
-  // Ordem Fábrica: botão único — Esperando/Pausado mostra Produzir; depois libera o Pronta da medida.
-  await page.getByRole('button', { name: /Produzir/ }).first().click();
+  // Ordem Fábrica: primeiro Produzindo, depois libera o Pronta da medida.
+  await page.getByRole('button', { name: /Produzindo/ }).first().click();
   await page.getByRole('button', { name: 'Marcar item pronto' }).first().click();
   await page.getByRole('button', { name: 'Confirmar pedido pronto' }).click();
   await page.getByRole('button', { name: /Prontos/ }).click();
