@@ -63,6 +63,22 @@ service cloud.firestore {
         && resource.data.get('pronto', false) != true
         && resource.data.get('entregue', false) != true;
     }
+    function alterouPausaProducao() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['producaoPausada', 'producaoPausadaEm'])
+        && changed.hasAll(['producaoPausada', 'producaoPausadaEm'])
+        && resource.data.get('producaoConfirmada', false) == true
+        && resource.data.get('pronto', false) != true
+        && resource.data.get('entregue', false) != true
+        && (
+          (resource.data.get('producaoPausada', false) == false
+            && request.resource.data.producaoPausada == true
+            && request.resource.data.producaoPausadaEm is int)
+          || (resource.data.get('producaoPausada', false) == true
+            && request.resource.data.producaoPausada == false
+            && request.resource.data.producaoPausadaEm == null)
+        );
+    }
     function alterouSoStatus() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return changed.hasOnly(['pronto', 'prontoEm'])
@@ -76,6 +92,7 @@ service cloud.firestore {
     function alterouProgressoEstribos() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return resource.data.get('producaoConfirmada', true) == true
+        && resource.data.get('producaoPausada', false) != true
         && resource.data.estribosProntos is list
         && request.resource.data.estribosProntos is list
         && request.resource.data.estribosProntos.size() == resource.data.estribosProntos.size()
@@ -159,13 +176,13 @@ service cloud.firestore {
       allow read, create, delete: if lancamento();
       allow create: if confirmedRequest(pedidoId);
       allow read: if conferenciaMLivre() && resource.data.mLivre == true;
-      allow update: if lancamento() || (fabrica() && (confirmedStart() || alterouSoStatus() || alterouProgressoEstribos()));
+      allow update: if lancamento() || (fabrica() && (confirmedStart() || alterouPausaProducao() || alterouSoStatus() || alterouProgressoEstribos()));
     }
     match /fabricaPedidos/{pedidoId} {
       allow read: if lancamento() || fabrica();
       allow create, delete: if lancamento();
       allow create: if mirrorApprovedRequest(pedidoId);
-      allow update: if lancamento() || (fabrica() && (confirmedStart() || alterouSoStatus() || alterouProgressoEstribos()));
+      allow update: if lancamento() || (fabrica() && (confirmedStart() || alterouPausaProducao() || alterouSoStatus() || alterouProgressoEstribos()));
     }
   }
 }
