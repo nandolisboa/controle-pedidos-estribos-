@@ -40,7 +40,7 @@ jobs:
         run: python3 -m unittest -v test_visual_fabrica_azul.py
       - name: Conferir ZIPs e arquivos de publicação
         run: |
-          echo '8517d6665f4f46ee89028b237e2662ed503c4648f28aad205032b5ee3da451fd  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'dfab83830aa8ed0fb9136cb1e8e4bfdf2716ce58599750cb5bca37787e6e3598  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
@@ -75,6 +75,9 @@ jobs:
           producao_fields = "  producaoConfirmada?: boolean;\n  producaoConfirmadaEm?: number | null;\n"
           assert candidate.count(producao_fields) == 1, 'expected exactly the additive producaoConfirmada Pedido fields'
           candidate = candidate.replace(producao_fields, '', 1)
+          pausa_fields = "  producaoPausada?: boolean;\n  producaoPausadaEm?: number | null;\n"
+          assert candidate.count(pausa_fields) == 1, 'expected exactly the additive producaoPausada Pedido fields'
+          candidate = candidate.replace(pausa_fields, '', 1)
           assert candidate == baseline, 'legacy type declarations changed beyond the approved Logistics/partial-delivery/factory additions'
           print('Legacy type declarations preserved; only ClienteCadastro, TabKey.logistica, partial-delivery and iniciadoEm fields were added.')
           PYTYPES
@@ -129,8 +132,8 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hashes e preparar ambiente
         run: |
-          echo '8517d6665f4f46ee89028b237e2662ed503c4648f28aad205032b5ee3da451fd  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
-          echo '3df898ef5d5298a593f9c153d44f83025ddd692d9aa032e6be2413184b785c8f  approval-firestore.rules' | sha256sum -c
+          echo 'dfab83830aa8ed0fb9136cb1e8e4bfdf2716ce58599750cb5bca37787e6e3598  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'bd2cecdec5ef7588d8cc5fe5a3e1df962e4cdd712a44988a6e746d4467d65081  approval-firestore.rules' | sha256sum -c
           echo 'b54f8a559fbe361a407d82956ef1afd2d52a1b7558876bc602214585d06d6cf0  approval-security.test.mjs' | sha256sum -c
           mkdir app
           unzip -q controle-pedidos-fabrica-ordem-candidato.zip -d app
@@ -161,7 +164,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hash e preparar pacote temporário
         run: |
-          echo '8517d6665f4f46ee89028b237e2662ed503c4648f28aad205032b5ee3da451fd  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'dfab83830aa8ed0fb9136cb1e8e4bfdf2716ce58599750cb5bca37787e6e3598  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
           mkdir app
