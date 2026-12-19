@@ -12,7 +12,7 @@ const baseURL = 'http://127.0.0.1:4173';
 const password = 'Demo-only-pass-9284';
 const admin = initializeApp({ projectId: 'demo-order-flow' });
 for (const [email, uid] of [
-  ['launch@example.test', 'K9kHfZDrN3hRnWaDss49efL4g0N2'],
+  ['arames.br@gmail.com', 'K9kHfZDrN3hRnWaDss49efL4g0N2'],
   ['factory@example.test', 'j4lP0mUvsXdwRGgpKuAejzzYqzz1'],
   ['conference@example.test', '5ptZQgM8lXSbIy9TeqJ2eKpqSOE2'],
 ]) await getAuth(admin).createUser({ uid, email, password });
@@ -71,7 +71,7 @@ async function submitOrder({ client, mlivre = false }) {
 }
 
 try {
-  await login('launch@example.test');
+  await login('arames.br@gmail.com');
   if (!(await page.getByRole('button', { name: 'Lançamentos' }).isVisible())) throw new Error('Launch role tab did not render');
   const client = `DEMO-FUNCIONAL-${Date.now()}`;
   await submitOrder({ client });
@@ -111,7 +111,7 @@ try {
   await page.getByText('Pronto', { exact: true }).first().waitFor({ timeout: 15000 });
   await logout();
 
-  await login('launch@example.test');
+  await login('arames.br@gmail.com');
   await page.getByRole('button', { name: 'M.Livre' }).click();
   await submitOrder({ mlivre: true });
   await logout();
