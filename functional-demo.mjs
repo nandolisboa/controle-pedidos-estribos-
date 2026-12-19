@@ -28,16 +28,17 @@ async function login(email) {
   await page.locator('#loginEmail').fill(email);
   await page.locator('#loginSenha').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await page.getByRole('button', { name: 'Sair' }).waitFor({ timeout: 15000 });
-  // Tela do responsável (login de lançamento): digitar nome e seguir,
-  // para exercitar o fluxo completo sem travar o formulário.
-  const quem = page.getByRole('heading', { name: 'Quem está lançando?' });
-  if (await quem.isVisible().catch(() => false)) {
+  // Tela cheia do responsável (arames.br@gmail.com): pedir o nome e seguir
+  // ANTES de esperar pelos botoes do app — ela bloqueia tudo ate confirmar.
+  const quemTitulo = page.getByRole('heading', { name: 'Quem está lançando?' });
+  if (await quemTitulo.isVisible().catch(() => false)) {
     await page.locator('#quemLancandoNome').fill('Demo');
     await page.getByRole('button', { name: 'Continuar' }).click();
+    // Janela por responsavel logo apos confirmar: fechar com Continuar.
     await page.getByRole('button', { name: 'Continuar' }).first().click().catch(() => {});
-    await quem.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+    await quemTitulo.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
   }
+  await page.getByRole('button', { name: 'Sair' }).waitFor({ timeout: 15000 });
 }
 async function logout() {
   await page.getByRole('button', { name: 'Sair' }).click();
