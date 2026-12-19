@@ -31,12 +31,17 @@ async function login(email) {
   // Tela cheia do responsável (arames.br@gmail.com): pedir o nome e seguir
   // ANTES de esperar pelos botoes do app — ela bloqueia tudo ate confirmar.
   const quemTitulo = page.getByRole('heading', { name: 'Quem está lançando?' });
-  if (await quemTitulo.isVisible().catch(() => false)) {
+  // A tela cheia pode demorar a aparecer (auth lento): esperar ate 15s.
+  const quemApareceu = await quemTitulo.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+  if (quemApareceu) {
     await page.locator('#quemLancandoNome').fill('Demo');
     await page.getByRole('button', { name: 'Continuar' }).click();
-    // Janela por responsavel logo apos confirmar: fechar com Continuar.
-    await page.getByRole('button', { name: 'Continuar' }).first().click().catch(() => {});
     await quemTitulo.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+  }
+  // Janela por responsavel logo apos confirmar (se abrir): fechar com Continuar.
+  const janelaPorResponsavel = page.getByRole('heading', { name: 'Quem lançou cada pedido' });
+  if (await janelaPorResponsavel.isVisible().catch(() => false)) {
+    await page.getByRole('button', { name: 'Continuar' }).first().click().catch(() => {});
   }
   await page.getByRole('button', { name: 'Sair' }).waitFor({ timeout: 15000 });
 }
