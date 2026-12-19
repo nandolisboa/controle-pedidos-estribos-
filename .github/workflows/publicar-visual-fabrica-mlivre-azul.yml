@@ -40,7 +40,7 @@ jobs:
         run: python3 -m unittest -v test_visual_fabrica_azul.py
       - name: Conferir ZIPs e arquivos de publicação
         run: |
-          echo 'ba51a7d3f06d9c2bc7b7926741a4eb3635a2fbe2753e9672f395af8933a21db5  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'c45ec63d630ff04b1156af2f0e9e02fcc30892caf2f731ce5e41b3d9e4fd5898  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo '0cb40fef3f08ea081c183ee6353e42fdf60a89aadc51ee6333a9df63aac1a711  controle-pedidos-fabrica-ordem-v1.zip' | sha256sum -c
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
@@ -135,7 +135,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hashes e preparar ambiente
         run: |
-          echo 'ba51a7d3f06d9c2bc7b7926741a4eb3635a2fbe2753e9672f395af8933a21db5  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'c45ec63d630ff04b1156af2f0e9e02fcc30892caf2f731ce5e41b3d9e4fd5898  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           echo 'c03642746603e21dc204b4a162286373b4caff0917f8bcd13b0c6d593b45ca75  approval-firestore.rules' | sha256sum -c
           echo 'b54f8a559fbe361a407d82956ef1afd2d52a1b7558876bc602214585d06d6cf0  approval-security.test.mjs' | sha256sum -c
           mkdir app
@@ -167,7 +167,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Conferir hash e preparar pacote temporário
         run: |
-          echo 'ba51a7d3f06d9c2bc7b7926741a4eb3635a2fbe2753e9672f395af8933a21db5  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
+          echo 'c45ec63d630ff04b1156af2f0e9e02fcc30892caf2f731ce5e41b3d9e4fd5898  controle-pedidos-fabrica-ordem-candidato.zip' | sha256sum -c
           sha256sum -c CANDIDATA-PACOTE.sha256
           echo 'a8019fd6aa1dd218125fbb996af6c95aa3dd20856d91a20fe44a5c6a70312302  visual_fabrica_azul.py' | sha256sum -c
           mkdir app
